@@ -125,6 +125,37 @@ log_msg() {
     fi
 }
 
+# 按需单次更新 module.prop 的 description 字段（内容无变化时零写盘，保护闪存）
+update_module_prop_desc() {
+    _new_desc="$1"
+    [ -n "$_new_desc" ] || return 0
+    for _mp in "$MODDIR/module.prop" "$ADGPATH/module.prop"; do
+        [ -f "$_mp" ] || continue
+        _cur_desc=$(sed -n 's/^description=//p' "$_mp" 2>/dev/null | head -n 1)
+        [ "$_cur_desc" = "$_new_desc" ] && continue
+        _mp_tmp="${_mp}.tmp.$$"
+        if awk -v d="$_new_desc" '
+            BEGIN { updated = 0 }
+            /^description=/ { print "description=" d; updated = 1; next }
+            { print $0 }
+            END { if (!updated) print "description=" d }
+        ' "$_mp" > "$_mp_tmp" 2>/dev/null; then
+            chmod 0644 "$_mp_tmp" 2>/dev/null || true
+            mv -f "$_mp_tmp" "$_mp" 2>/dev/null || rm -f "$_mp_tmp" 2>/dev/null
+        else
+            rm -f "$_mp_tmp" 2>/dev/null
+        fi
+    done
+}
+
+set_running_module_desc() {
+    if [ "$lang" = "zh" ]; then
+        update_module_prop_desc "DNS层面过滤广告、防DNS劫持，点击操作按钮打开管理器（账号和密码均为root）"
+    else
+        update_module_prop_desc "DNS-level ad blocking and anti-DNS hijacking. Click the action button to open Manager (login: root/root)"
+    fi
+}
+
 file_hash() {
     hf="$1"
     [ -f "$hf" ] || return 1
@@ -1416,6 +1447,7 @@ ensure_agh_started() {
         return 1
     fi
     if agh_core_healthy "$redir_port"; then
+        set_running_module_desc
         return 0
     fi
 
@@ -1540,6 +1572,7 @@ ensure_agh_started() {
             else
                 log_msg "[INFO] AdGuardHome ready (mode=$active_mode, PID=${agh_real_pid:-unknown}, GID=$AGH_GID, DNS=$R1, HTTP=$R2)"
             fi
+            set_running_module_desc
             return 0
         fi
 
@@ -2889,8 +2922,10 @@ if [ "$found_hosts" = true ]; then
     disarm_nat_safety_valve >/dev/null 2>&1 || true
     if [ "$lang" = "zh" ]; then
         log_msg "[ERROR] 检测到 hosts 模块，AdGuardHome 启动已中止"
+        update_module_prop_desc "⚠️ 已中止启动：检测到冲突的 Hosts 模块，请先禁用或移除该模块"
     else
         log_msg "[ERROR] Hosts module detected, AdGuardHome startup aborted"
+        update_module_prop_desc "⚠️ Startup aborted: Conflicting Hosts module detected, please disable or remove it first"
     fi
     exit 1
 fi
