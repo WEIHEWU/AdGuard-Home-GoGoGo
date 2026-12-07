@@ -24,7 +24,7 @@ jobs:
         run: |
           case "${GITHUB_REF_NAME:-}" in
             v*) VERSION_TAG="$GITHUB_REF_NAME" ;;
-            *)  VERSION_TAG="v20261129.1" ;;
+            *)  VERSION_TAG="v20261207.1" ;;
           esac
           VERSION_DATE="${VERSION_TAG#v}"
           case "$VERSION_TAG" in
@@ -58,12 +58,13 @@ jobs:
 
             适用于 Magisk / KernelSU / APatch 的 AdGuard Home 本地 DNS 去广告与防劫持模块。
 
-            - **Core (`v2026-11-28`)**: `12,386,428 B` · SHA-256 `2a6c5aa8f7c9f90d4870abf3e5fffc07afd5871fa0d1b31cc0a7351754693488`
+            - **Core (`v2026-12-07`)**: `12,386,428 B` · SHA-256 `f84ad25017a2bfb861f9419704d815e47edb394e0c86030d9d350919a21cb910`
             - **Manager (`v2.24.30+200`)**: `8,873,778 B` · SHA-256 `63994361c46e857c4321fca3cb002529debedbb37c60f084cb16ad9654b07663`
 
             #### 本次更新
-            - 精简模块说明与仓库主页介绍；
-            - `module.prop` 改为动态状态感知（刷入未重启提示重启，启动就绪后自动更新为简洁说明，检测到冲突 Hosts 模块时显示明确原因，零后台高频写盘）。
+            - **Core `v2026-12-07`**：移植上游 `dns.strip_ech: true`（剥离 HTTPS 记录 ECH 参数防绕过）、`80/8080` 明文 HTTP `Host` 首包过滤（`sni_filter.http_ports`）、单向客户端 RST 注入及 `unix.Poll` 队列监听简化；
+            - **防火墙与巡检**：[iptables.sh](module/scripts/iptables.sh) 与 [service.sh](module/service.sh) 同步支持 `443/8443/80/8080` 首包 `connbytes 1:8` + 局域网私有网段全豁免与零 fork 巡检（兼容旧版 `AdGuardHome.yaml` 无感升级）；
+            - **规则同步**：同步最新 `URLHaus` 恶意域名库（`2,363` 条）并精选合入上游新增自定义规则（自动剔除百度地图、小米查找手机等误杀项）。
           files: |
             releases/AdGuard_Home_gogogo_${{ env.VERSION_DATE }}.zip
             releases/AdGuardHomeManager.apk

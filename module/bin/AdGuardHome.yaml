@@ -76,6 +76,7 @@ dns:
   bogus_nxdomain: []
   aaaa_disabled: false
   enable_dnssec: false
+  strip_ech: true
   edns_client_subnet:
     custom_ip: ""
     enabled: true
@@ -1315,7 +1316,15 @@ user_rules:
   - '#针对交易猫APP的放行规则'
   - '@@||jiaoyimao.com^$important'
   - '#针对搜狗输入法的放行规则'
-  - '@@||shouji.sogou.com^$important'
+  - '||shouji.sogou.com^'
+  - '@@||ws-keyboard.shouji.sogou.com^$important'
+  - '@@||img.shouji.sogou.com^$important'
+  - '@@||aiinput.shouji.sogou.com^$important'
+  - '@@||input.shouji.sogou.com^$important'
+  - '@@||api.shouji.sogou.com^$important'
+  - '@@||srv.android.shouji.sogou.com^$important'
+  - '@@|https://shouji.sogou.com^$important'
+  - '@@|http://shouji.sogou.com^$important'
   - '#针对小蚕惠生活的拦截规则'
   - '||buryingapi.xiaocantech.com^$important'
   - '#针对虎扑App的广告拦截规则'
@@ -1938,6 +1947,27 @@ user_rules:
   - '||tydevice.com^$important'
   - '@@||xn--4gqx1hgtfdmt.com^$important'
   - '@@||cdn-msp*.jmdanjonproxy.xyz^$important'
+  - '# --- [20261207 补充] 小米/OPPO遥测补充、NIKKE放行与下厨房/广告联盟拦截 ---'
+  - '||flash.sec.miui.com^$important'
+  - '||api.sec.miui.com^$important'
+  - '||virus-engine.sec.miui.com^$important'
+  - '||srv.sec.miui.com^$important'
+  - '||framework.sec.miui.com^$important'
+  - '||data.pt.xiaomi.com^$important'
+  - '||nptapi.mioffice.cn^$important'
+  - '||muc.heytap.com^$important'
+  - '@@||cloud.nikke-kr.com^$important'
+  - '||ugapi.alipay.com^$important'
+  - '||adtrack.qianwen.com^$important'
+  - '||clickc.admaster.com.cn^$important'
+  - '||union.eff.qq.com^$important'
+  - '||com.qq.e.com^$important'
+  - '||bcom.qq.e.com^$important'
+  - '||zt.gifshow.com^$important'
+  - '||w2.gskwai.com^$important'
+  - '||tencent-ssp.66mobi.com^$important'
+  - '||adn-plus.com.cn^$important'
+  - '||com.bytedance.sdk.com^$important'
 filtering:
   blocking_ipv4: ""
   blocking_ipv6: ""
@@ -1963,6 +1993,9 @@ sni_filter:
   ports:
     - 443
     - 8443
+  http_ports:
+    - 80
+    - 8080
   queue_num: 0
   drop_quic: false
 clients:

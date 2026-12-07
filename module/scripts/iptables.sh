@@ -91,6 +91,7 @@ SESSION_STOP_FILE="$(resolve_abs_path "$RUN_DIR/agh_manual_stop")"
 IPV6_DNS_MODE_FILE="$(resolve_abs_path "$RUN_DIR/agh_ipv6_dns_mode")"
 SNI_FW_MODE_FILE="$(resolve_abs_path "$RUN_DIR/agh_sni_fw_mode")"
 SNI_QUEUE_NUM_FILE="$(resolve_abs_path "$RUN_DIR/agh_sni_queue_num")"
+SNI_PORTS_FILE="$(resolve_abs_path "$RUN_DIR/agh_sni_ports")"
 
 if [ -f "$SCRIPT_DIR/diag_log.sh" ]; then
     . "$SCRIPT_DIR/diag_log.sh"
@@ -997,18 +998,89 @@ clean_sni_rules() {
     ip6tables -w 2 -t filter -X AGH_SNI 2>/dev/null
 }
 
+# 解析 sni_filter 需挂载的目标端口列表（合并 ports + http_ports；旧配置缺失 http_ports 时默认补齐 80 8080，与核心默认值一致；显式配置 http_ports: [] 时仅保留 TLS 端口）
+resolve_sni_target_ports() {
+    _yaml_f="${1:-$BIN_DIR/AdGuardHome.yaml}"
+    _ports_out=""
+    if [ -r "$_yaml_f" ]; then
+        _ports_out=$(awk '
+            function add_port(v,    p) {
+                gsub(/^[[:space:]]+|[[:space:]]+$/, "", v)
+                gsub(/["\047]/, "", v)
+                if (v ~ /^[0-9]+$/) {
+                    p = v + 0
+                    if (p >= 1 && p <= 65535 && !(p in seen)) {
+                        seen[p] = 1
+                        order[++cnt] = p
+                    }
+                }
+            }
+            BEGIN { in_sni = 0; cur = ""; saw_ports = 0; saw_http = 0; cnt = 0 }
+            /^sni_filter:[[:space:]]*(#.*)?$/ { in_sni = 1; cur = ""; next }
+            in_sni && /^[^[:space:]#]/ { in_sni = 0; cur = "" }
+            !in_sni { next }
+            /^[[:space:]]+ports:[[:space:]]*\[.*\][[:space:]]*(#.*)?$/ {
+                saw_ports = 1; cur = ""
+                line = $0; sub(/^[^[]*\[/, "", line); sub(/\].*$/, "", line)
+                n = split(line, arr, ",")
+                for (i = 1; i <= n; i++) add_port(arr[i])
+                next
+            }
+            /^[[:space:]]+ports:[[:space:]]*(#.*)?$/ {
+                saw_ports = 1; cur = "ports"; next
+            }
+            /^[[:space:]]+http_ports:[[:space:]]*\[.*\][[:space:]]*(#.*)?$/ {
+                saw_http = 1; cur = ""
+                line = $0; sub(/^[^[]*\[/, "", line); sub(/\].*$/, "", line)
+                n = split(line, arr, ",")
+                for (i = 1; i <= n; i++) add_port(arr[i])
+                next
+            }
+            /^[[:space:]]+http_ports:[[:space:]]*(#.*)?$/ {
+                saw_http = 1; cur = "http_ports"; next
+            }
+            /^[[:space:]]+[A-Za-z0-9_]+:/ { cur = ""; next }
+            (cur == "ports" || cur == "http_ports") && /^[[:space:]]*-[[:space:]]*/ {
+                v = $0; sub(/^[[:space:]]*-[[:space:]]*/, "", v); sub(/[[:space:]]*#.*$/, "", v)
+                add_port(v)
+                next
+            }
+            END {
+                if (!saw_ports || cnt == 0) {
+                    add_port(443); add_port(8443)
+                }
+                if (!saw_http) {
+                    add_port(80); add_port(8080)
+                }
+                out = ""
+                for (i = 1; i <= cnt; i++) {
+                    out = (out == "" ? order[i] : out " " order[i])
+                }
+                print out
+            }
+        ' "$_yaml_f" 2>/dev/null)
+    fi
+    [ -n "$_ports_out" ] || _ports_out="443 8443 80 8080"
+    printf '%s\n' "$_ports_out"
+}
+
 rebuild_sni() {
     allow_uids="${1:-}"
     clean_sni_rules
     if [ "$ENABLE_SNI" = "0" ]; then
         echo "disabled" > "$SNI_FW_MODE_FILE" 2>/dev/null
-        rm -f "$SNI_QUEUE_NUM_FILE" 2>/dev/null
+        rm -f "$SNI_QUEUE_NUM_FILE" "$SNI_PORTS_FILE" 2>/dev/null
         return 0
     fi
 
     sni_queue=$(sed -n 's/^[[:space:]]*queue_num:[[:space:]]*\([0-9][0-9]*\).*/\1/p' \
         "$BIN_DIR/AdGuardHome.yaml" 2>/dev/null | head -n 1)
     [ -z "$sni_queue" ] && sni_queue=0
+    target_sni_ports=$(resolve_sni_target_ports "$BIN_DIR/AdGuardHome.yaml")
+    target_port_cnt=0
+    for _tp in $target_sni_ports; do
+        target_port_cnt=$((target_port_cnt + 1))
+    done
 
     LAN_BYPASS_IPV4="127.0.0.0/8 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 224.0.0.0/4 240.0.0.0/4 0.0.0.0/8"
     LAN_BYPASS_IPV6="::1/128 fc00::/7 fe80::/10 ff00::/8 ::ffff:127.0.0.0/104 ::ffff:10.0.0.0/104 ::ffff:172.16.0.0/108 ::ffff:192.168.0.0/112 ::ffff:169.254.0.0/112"
@@ -1030,7 +1102,7 @@ rebuild_sni() {
     v4_ports_ok=0
     v4_ports_fail=0
     v4_connbytes_ok=0
-    for sni_port in 443 8443; do
+    for sni_port in $target_sni_ports; do
         if iptables -w 2 -t mangle -A AGH_SNI -p tcp --dport "$sni_port" \
             -m connbytes --connbytes 1:8 --connbytes-dir original --connbytes-mode packets \
             -j NFQUEUE --queue-num "$sni_queue" --queue-bypass 2>/dev/null; then
@@ -1048,7 +1120,7 @@ rebuild_sni() {
         # 内核完全不支持 IPv4 mangle NFQUEUE：作为可选能力按 unsupported 处理
         clean_sni_rules
         echo "unsupported" > "$SNI_FW_MODE_FILE" 2>/dev/null
-        rm -f "$SNI_QUEUE_NUM_FILE" 2>/dev/null
+        rm -f "$SNI_QUEUE_NUM_FILE" "$SNI_PORTS_FILE" 2>/dev/null
         return 0
     fi
     if [ "$v4_ports_fail" -ne 0 ] || [ "$v4_sni_gid_ok" -ne 1 ]; then
@@ -1057,7 +1129,7 @@ rebuild_sni() {
         return 1
     fi
 
-    if [ "$v4_connbytes_ok" -eq 2 ]; then
+    if [ "$v4_connbytes_ok" -eq "$target_port_cnt" ]; then
         v4_sni_mode="connbytes"
     else
         v4_sni_mode="fallback"
@@ -1069,6 +1141,7 @@ rebuild_sni() {
     fi
     echo "$v4_sni_mode" > "$SNI_FW_MODE_FILE" 2>/dev/null
     printf '%s\n' "$sni_queue" > "$SNI_QUEUE_NUM_FILE" 2>/dev/null
+    printf '%s\n' "$target_sni_ports" > "$SNI_PORTS_FILE" 2>/dev/null
 
     # --- IPv6 mangle 表 AGH_SNI 链配置（仅当内核支持 mangle AGH_SNI 时执行规则注入） ---
     ip6tables -w 2 -t mangle -N AGH_SNI 2>/dev/null
@@ -1083,7 +1156,7 @@ rebuild_sni() {
             ip6tables -w 2 -t mangle -A AGH_SNI -d "$net" -j RETURN 2>/dev/null
         done
         v6_ports_ok=0
-        for sni_port in 443 8443; do
+        for sni_port in $target_sni_ports; do
             if ip6tables -w 2 -t mangle -A AGH_SNI -p tcp --dport "$sni_port" \
                 -m connbytes --connbytes 1:8 --connbytes-dir original --connbytes-mode packets \
                 -j NFQUEUE --queue-num "$sni_queue" --queue-bypass 2>/dev/null; then
@@ -1093,7 +1166,7 @@ rebuild_sni() {
                 v6_ports_ok=$((v6_ports_ok + 1))
             fi
         done
-        if [ "$v6_gid_ok" -eq 1 ] && [ "$v6_ports_ok" -eq 2 ]; then
+        if [ "$v6_gid_ok" -eq 1 ] && [ "$v6_ports_ok" -eq "$target_port_cnt" ]; then
             ip6tables -w 2 -t mangle -C OUTPUT -j AGH_SNI 2>/dev/null || \
                 ip6tables -w 2 -t mangle -I OUTPUT 1 -j AGH_SNI 2>/dev/null
         else
@@ -1417,7 +1490,9 @@ post_apply_check() {
             [ -n "$sni_gid_ln" ] && [ -n "$first_nfq_ln" ] || return 1
             [ "$sni_gid_ln" -lt "$first_nfq_ln" ] || return 1
 
-            for chk_sni_port in 443 8443; do
+            chk_sni_ports=$(cat "$SNI_PORTS_FILE" 2>/dev/null)
+            [ -n "$chk_sni_ports" ] || chk_sni_ports=$(resolve_sni_target_ports "$BIN_DIR/AdGuardHome.yaml")
+            for chk_sni_port in $chk_sni_ports; do
                 port_rule=$(printf '%s\n' "$sni_chain" | grep -E -- "^-A AGH_SNI -p tcp .*--dport ${chk_sni_port}([[:space:]]|\$)" | grep -E -- "-j NFQUEUE([[:space:]]|\$)" | head -n 1)
                 [ -n "$port_rule" ] || return 1
                 if [ "$exp_sni_queue" = "0" ]; then
@@ -1472,7 +1547,7 @@ clean_all_rules() {
     ip6tables -w 2 -t filter -X ADGUARD_DOT 2>/dev/null
     clean_sni_rules
     clean_hotspot_rules
-    rm -f "$AGH_DIR/app_pause_active" "$AGH_DIR/vpn_mode_status" "$IPV6_DNS_MODE_FILE" "$SNI_FW_MODE_FILE" "$SNI_QUEUE_NUM_FILE" 2>/dev/null
+    rm -f "$AGH_DIR/app_pause_active" "$AGH_DIR/vpn_mode_status" "$IPV6_DNS_MODE_FILE" "$SNI_FW_MODE_FILE" "$SNI_QUEUE_NUM_FILE" "$SNI_PORTS_FILE" 2>/dev/null
 
     cleanup_err=0
     iptables -w 2 -t nat -C OUTPUT -j ADGUARD >/dev/null 2>&1 && cleanup_err=1

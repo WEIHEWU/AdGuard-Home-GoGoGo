@@ -105,6 +105,7 @@ SESSION_STOP_FILE="$(resolve_abs_path "$RUN_DIR/agh_manual_stop")"
 IPV6_DNS_MODE_FILE="$(resolve_abs_path "$RUN_DIR/agh_ipv6_dns_mode")"
 SNI_FW_MODE_FILE="$(resolve_abs_path "$RUN_DIR/agh_sni_fw_mode")"
 SNI_QUEUE_NUM_FILE="$(resolve_abs_path "$RUN_DIR/agh_sni_queue_num")"
+SNI_PORTS_FILE="$(resolve_abs_path "$RUN_DIR/agh_sni_ports")"
 
 # 系统语言检测
 locale=$(getprop persist.sys.locale 2>/dev/null)
@@ -1685,12 +1686,17 @@ nat_rules_healthy() {
                 ''|*[!0-9]*) sni_queue="0" ;;
             esac
 
+            exp_sni_ports=""
+            if [ -r "$SNI_PORTS_FILE" ]; then
+                IFS= read -r exp_sni_ports < "$SNI_PORTS_FILE" 2>/dev/null || exp_sni_ports=""
+            fi
+            [ -n "$exp_sni_ports" ] || exp_sni_ports="443 8443 80 8080"
+
             iptables -w 2 -t mangle -C OUTPUT -j AGH_SNI >/dev/null 2>&1 || return 1
             _sni_chain="$(iptables -w 2 -t mangle -S AGH_SNI 2>/dev/null || true)"
             [ -n "$_sni_chain" ] || return 1
             _sni_gid=0
-            _sni_has_443=0
-            _sni_has_8443=0
+            _matched_sni_ports=" "
             _nrh_old_ifs="$IFS"
             IFS='
 '
@@ -1717,15 +1723,27 @@ nat_rules_healthy() {
                             esac
                         fi
                         case "$_sni_line" in
-                            *"--dport 443 "*) _sni_has_443=1 ;;
-                            *"--dport 8443 "*) _sni_has_8443=1 ;;
+                            *"--dport "*)
+                                _dp_tmp="${_sni_line#*--dport }"
+                                _dp_val="${_dp_tmp%% *}"
+                                case "$_matched_sni_ports" in
+                                    *" $_dp_val "*) ;;
+                                    *) _matched_sni_ports="${_matched_sni_ports}${_dp_val} " ;;
+                                esac
+                                ;;
                         esac
                         ;;
                 esac
             done
             set +f
             IFS="$_nrh_old_ifs"
-            [ "$_sni_gid" -eq 1 ] && [ "$_sni_has_443" -eq 1 ] && [ "$_sni_has_8443" -eq 1 ] || return 1
+            [ "$_sni_gid" -eq 1 ] || return 1
+            for _req_sni_p in $exp_sni_ports; do
+                case "$_matched_sni_ports" in
+                    *" $_req_sni_p "*) ;;
+                    *) return 1 ;;
+                esac
+            done
         fi
     fi
     return 0
