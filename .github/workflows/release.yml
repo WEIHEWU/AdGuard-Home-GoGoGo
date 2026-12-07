@@ -24,7 +24,7 @@ jobs:
         run: |
           case "${GITHUB_REF_NAME:-}" in
             v*) VERSION_TAG="$GITHUB_REF_NAME" ;;
-            *)  VERSION_TAG="v20261207.1" ;;
+            *)  VERSION_TAG="v20261207.2" ;;
           esac
           VERSION_DATE="${VERSION_TAG#v}"
           case "$VERSION_TAG" in
@@ -62,6 +62,7 @@ jobs:
             - **Manager (`v2.24.30+200`)**: `8,873,778 B` · SHA-256 `63994361c46e857c4321fca3cb002529debedbb37c60f084cb16ad9654b07663`
 
             #### 本次更新
+            - **海外模式隐私加固**：从海外模式模板（`AdGuardHome_overseas.yaml` / `AdGuardHome.yaml`）的 `bootstrap_dns` 与 `fallback_dns` 中移除国内 DNS（`223.5.5.5` / `1.12.12.12` / `119.29.29.29`），避免弱网回退时海外域名向国内 DNS 泄露或引发内地 CDN 缓存污染（`upstream_dns` 内 `/gov.cn/edu.cn/12306.cn/` 专属分流保持不变）；
             - **Core `v2026-12-07`**：移植上游 `dns.strip_ech: true`（剥离 HTTPS 记录 ECH 参数防绕过）、`80/8080` 明文 HTTP `Host` 首包过滤（`sni_filter.http_ports`）、单向客户端 RST 注入及 `unix.Poll` 队列监听简化；
             - **防火墙与巡检**：[iptables.sh](module/scripts/iptables.sh) 与 [service.sh](module/service.sh) 同步支持 `443/8443/80/8080` 首包 `connbytes 1:8` + 局域网私有网段全豁免与零 fork 巡检（兼容旧版 `AdGuardHome.yaml` 无感升级）；
             - **规则同步**：同步最新 `URLHaus` 恶意域名库（`2,363` 条）并精选合入上游新增自定义规则（自动剔除百度地图、小米查找手机等误杀项）。

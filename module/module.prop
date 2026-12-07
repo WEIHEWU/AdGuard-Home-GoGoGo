@@ -1,6 +1,6 @@
 id=AdGuardHome
 name=AdGuard Home GoGoGo
-version=20261207.1
-versionCode=2026120701
+version=20261207.2
+versionCode=2026120702
 author=wu
 description=设备未重启，请立即重启 | Restart not detected, please reboot
