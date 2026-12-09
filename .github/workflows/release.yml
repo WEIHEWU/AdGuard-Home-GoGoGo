@@ -24,7 +24,7 @@ jobs:
         run: |
           case "${GITHUB_REF_NAME:-}" in
             v*) VERSION_TAG="$GITHUB_REF_NAME" ;;
-            *)  VERSION_TAG="v20261207.2" ;;
+            *)  VERSION_TAG="v20261209.1" ;;
           esac
           VERSION_DATE="${VERSION_TAG#v}"
           case "$VERSION_TAG" in
@@ -58,14 +58,13 @@ jobs:
 
             适用于 Magisk / KernelSU / APatch 的 AdGuard Home 本地 DNS 去广告与防劫持模块。
 
-            - **Core (`v2026-12-07`)**: `12,386,428 B` · SHA-256 `f84ad25017a2bfb861f9419704d815e47edb394e0c86030d9d350919a21cb910`
-            - **Manager (`v2.24.30+200`)**: `8,873,778 B` · SHA-256 `63994361c46e857c4321fca3cb002529debedbb37c60f084cb16ad9654b07663`
+            - **Core (`v2026-12-09`)**: `12,386,428 B` · SHA-256 `240a14c0bf28c7f2184ca398f7cbe20531ddfba55445d939609222b65a285cbf`
+            - **Manager (`v2.24.31+201`)**: `8,877,002 B` · SHA-256 `9ed1c6847858258c18a03cce000eddc4fcdb4c293a23e538139fe679ec134cfc`
 
             #### 本次更新
-            - **海外模式隐私加固**：从海外模式模板（`AdGuardHome_overseas.yaml` / `AdGuardHome.yaml`）的 `bootstrap_dns` 与 `fallback_dns` 中移除国内 DNS（`223.5.5.5` / `1.12.12.12` / `119.29.29.29`），避免弱网回退时海外域名向国内 DNS 泄露或引发内地 CDN 缓存污染（`upstream_dns` 内 `/gov.cn/edu.cn/12306.cn/` 专属分流保持不变）；
-            - **Core `v2026-12-07`**：移植上游 `dns.strip_ech: true`（剥离 HTTPS 记录 ECH 参数防绕过）、`80/8080` 明文 HTTP `Host` 首包过滤（`sni_filter.http_ports`）、单向客户端 RST 注入及 `unix.Poll` 队列监听简化；
-            - **防火墙与巡检**：[iptables.sh](module/scripts/iptables.sh) 与 [service.sh](module/service.sh) 同步支持 `443/8443/80/8080` 首包 `connbytes 1:8` + 局域网私有网段全豁免与零 fork 巡检（兼容旧版 `AdGuardHome.yaml` 无感升级）；
-            - **规则同步**：同步最新 `URLHaus` 恶意域名库（`2,363` 条）并精选合入上游新增自定义规则（自动剔除百度地图、小米查找手机等误杀项）。
+            - **拾遗·双模净化规则体系上线（内置离线种子 + 每日自动同步）**：基于独立 `rules` 分支每日自动同步上游 `liuzq2002/shiyi` 并剔除 Google/小米/OPPO/通配符等国内单边误杀，融合 GoGoGo 海外银行/政务/高校/隐私与京东加强拦截规则（`1796697949` 拦截 + `1796697950` 放行，支持 `switch_mode.sh` 海内外镜像热切换）；默认 `user_rules` 清空留给用户自定义，老用户覆盖升级自动洗掉旧出厂规则并 100% 保留手加规则；
+            - **Core `v2026-12-09`**：修复官方 `v1.0.2` 反向域名防崩溃漏洞（`GHSA-8xv2-p3c9-j63f`）与 `dnsproxy` 入口 `recover` 防护、补齐 DoH `TLSHandshakeTimeout` 防弱网假死、支持双向 `schema_version: 35` 兼容（读兼容 `35`、写保持 `34`）、扩展 `strip_ech` 覆盖 `SVCB (TYPE64)`、优化 SNI NFQUEUE（`NoENOBUFS` / `WriteTimeout 100ms` / 单包过期不拆队列，保留 `2s` 读超时省电）及官方稳定性补丁；
+            - **Manager `v2.24.31+201`**：日志页新增 IPv4/IPv6 `PTR`「反向 DNS」标记与目标 IP 自动还原（底层规则保持原始 `.arpa` 域名）、一键放行/拦截支持基于 `expected_revision` CAS 快照的安全「撤销」、适配拾遗内置订阅与 Android 12+ 启动背景。
           files: |
             releases/AdGuard_Home_gogogo_${{ env.VERSION_DATE }}.zip
             releases/AdGuardHomeManager.apk

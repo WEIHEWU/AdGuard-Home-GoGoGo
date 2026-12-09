@@ -333,13 +333,15 @@ if [ "$IS_UPGRADE" -eq 1 ]; then
     fail_install "Existing AdGuardHome.yaml is missing or corrupted in upgrade path (refusing to overwrite with factory template)" "升级路径下现有 AdGuardHome.yaml 损坏且无有效 .bak（拒绝静默重置为出厂模板）"
   fi
 
-  # 5. 仅解压升级所需的脚本、核心与模式模板至同分区暂存目录（跳过包内自带 bin/data/filters/*，零多余 I/O）
+  # 5. 仅解压升级所需的脚本、核心、模式模板与新增拾遗离线种子至同分区暂存目录（跳过已有大体积 filters，零多余 I/O）
   i18n_print "- Extracting updated binary and scripts" "- 正在解压新版程序与运行脚本"
   STAGE_DIR="$AGH_DIR/.stage_upgrade_${UPGRADE_TS}"
   rm -rf "$STAGE_DIR" 2>/dev/null
   mkdir -p "$STAGE_DIR" || fail_install "Failed to create staging directory" "创建升级暂存目录失败"
   if ! unzip -q -o "$ZIPFILE" "scripts/*" \
-         "bin/AdGuardHome" "bin/AdGuardHome_overseas.yaml" "bin/AdGuardHome_cn.yaml" "bin/default_user_rules.txt" \
+         "bin/AdGuardHome" "bin/AdGuardHome_overseas.yaml" "bin/AdGuardHome_cn.yaml" \
+         "bin/default_user_rules.txt" "bin/legacy_default_user_rules.txt" \
+         "bin/data/filters/1796697949.txt" "bin/data/filters/1796697950.txt" \
          -d "$STAGE_DIR"; then
     rm -rf "$STAGE_DIR" 2>/dev/null
     fail_install "Failed to extract package files to staging directory" "解压升级包到暂存目录失败"
@@ -350,6 +352,9 @@ if [ "$IS_UPGRADE" -eq 1 ]; then
     "$STAGE_DIR/bin/AdGuardHome_overseas.yaml" \
     "$STAGE_DIR/bin/AdGuardHome_cn.yaml" \
     "$STAGE_DIR/bin/default_user_rules.txt" \
+    "$STAGE_DIR/bin/legacy_default_user_rules.txt" \
+    "$STAGE_DIR/bin/data/filters/1796697949.txt" \
+    "$STAGE_DIR/bin/data/filters/1796697950.txt" \
     "$STAGE_DIR/scripts/config.prop" \
     "$STAGE_DIR/scripts/iptables.sh" \
     "$STAGE_DIR/scripts/switch_mode.sh" \
@@ -396,7 +401,7 @@ if [ "$IS_UPGRADE" -eq 1 ]; then
     fail_install "Failed to prepare runtime directories" "准备运行目录失败"
   }
 
-  for bin_item in AdGuardHome AdGuardHome_overseas.yaml AdGuardHome_cn.yaml default_user_rules.txt cacerts.pem; do
+  for bin_item in AdGuardHome AdGuardHome_overseas.yaml AdGuardHome_cn.yaml default_user_rules.txt legacy_default_user_rules.txt cacerts.pem; do
     if [ -f "$STAGE_DIR/bin/$bin_item" ]; then
       if ! move_or_copy_file "$STAGE_DIR/bin/$bin_item" "$BIN_DIR/$bin_item"; then
         rm -rf "$STAGE_DIR" 2>/dev/null
@@ -454,14 +459,189 @@ if [ "$IS_UPGRADE" -eq 1 ]; then
     fail_install "Failed to write merged config.prop" "写入合并后的 config.prop 失败"
   fi
 
-  # 7. 若运行 YAML 来自 .bak 降级或不存在则补回，并确保 .yaml.bak 与当前配置一致
+  # 7. 若运行 YAML 来自 .bak 降级或不存在则补回，并执行拾遗双模订阅无损迁移（仅清理旧出厂默认规则，100% 保留用户手加规则）
   if [ "$RESTORE_YAML" != "$UPGRADE_BACKUP_DIR/bin/AdGuardHome.yaml" ] || [ ! -f "$BIN_DIR/AdGuardHome.yaml" ]; then
     if ! copy_and_verify_file "$RESTORE_YAML" "$BIN_DIR/AdGuardHome.yaml"; then
       rm -rf "$STAGE_DIR" 2>/dev/null
       fail_install "Failed to preserve AdGuardHome.yaml" "恢复并校验 AdGuardHome.yaml 失败"
     fi
   fi
-  if ! copy_and_verify_file "$RESTORE_YAML" "$BIN_DIR/AdGuardHome.yaml.bak"; then
+
+  # 补齐或净化拾遗离线种子文件（1796697949 / 1796697950）
+  NEED_SEED_1796697949=0
+  NEED_SEED_1796697950=0
+  [ ! -s "$BIN_DIR/data/filters/1796697949.txt" ] && NEED_SEED_1796697949=1
+  [ ! -s "$BIN_DIR/data/filters/1796697950.txt" ] && NEED_SEED_1796697950=1
+  if grep -q 'liuzq2002/shiyi' "$BIN_DIR/AdGuardHome.yaml" 2>/dev/null; then
+    NEED_SEED_1796697949=1
+    NEED_SEED_1796697950=1
+  fi
+  if [ "$NEED_SEED_1796697949" -eq 1 ]; then
+    copy_and_verify_file "$STAGE_DIR/bin/data/filters/1796697949.txt" "$BIN_DIR/data/filters/1796697949.txt" || true
+  fi
+  if [ "$NEED_SEED_1796697950" -eq 1 ]; then
+    copy_and_verify_file "$STAGE_DIR/bin/data/filters/1796697950.txt" "$BIN_DIR/data/filters/1796697950.txt" || true
+  fi
+
+  migrate_yaml_to_shiyi_subscriptions() {
+    _src_yaml="$1"
+    _legacy_file="$2"
+    _mode="$3"
+    _out_yaml="$4"
+    if [ "$_mode" = "cn" ]; then
+      _blk_url="https://ghfast.top/raw.githubusercontent.com/WEIHEWU/AdGuard-Home-GoGoGo/rules/shiyi-gogogo-block.txt"
+      _alw_url="https://ghfast.top/raw.githubusercontent.com/WEIHEWU/AdGuard-Home-GoGoGo/rules/shiyi-gogogo-allow.txt"
+    else
+      _blk_url="https://raw.githubusercontent.com/WEIHEWU/AdGuard-Home-GoGoGo/rules/shiyi-gogogo-block.txt"
+      _alw_url="https://raw.githubusercontent.com/WEIHEWU/AdGuard-Home-GoGoGo/rules/shiyi-gogogo-allow.txt"
+    fi
+    awk -v blk_url="$_blk_url" -v alw_url="$_alw_url" '
+      function unquote(s,    t) {
+        t = s
+        sub(/^[[:space:]]*-[[:space:]]*/, "", t)
+        sub(/[[:space:]]+$/, "", t)
+        if ((substr(t, 1, 1) == "\047" && substr(t, length(t), 1) == "\047") ||
+            (substr(t, 1, 1) == "\"" && substr(t, length(t), 1) == "\"")) {
+          t = substr(t, 2, length(t) - 2)
+          gsub(/\047\047/, "\047", t)
+        }
+        return t
+      }
+      FILENAME == ARGV[1] {
+        l = $0
+        sub(/\r$/, "", l)
+        sub(/^[[:space:]]+/, "", l)
+        sub(/[[:space:]]+$/, "", l)
+        if (l != "") legacy[l] = 1
+        next
+      }
+      {
+        raw[NR_Y++] = $0
+        if (/^filters:[[:space:]]*(\[\])?[[:space:]]*(#.*)?$/) { sec = "filters"; next }
+        if (/^whitelist_filters:[[:space:]]*(\[\])?[[:space:]]*(#.*)?$/) { sec = "whitelist_filters"; next }
+        if (/^[^[:space:]#]/) { sec = ""; next }
+        if (sec == "filters" && /^[[:space:]]*id:[[:space:]]*1796697949([[:space:]]*(#.*)?)?$/) has_blk = 1
+        if (sec == "whitelist_filters" && /^[[:space:]]*id:[[:space:]]*1796697950([[:space:]]*(#.*)?)?$/) has_alw = 1
+      }
+      END {
+        sec = ""
+        in_ur = 0
+        ur_cnt = 0
+        for (i = 0; i < NR_Y; i++) {
+          line = raw[i]
+          if (in_ur) {
+            if (line ~ /^[[:space:]]+-[[:space:]]+/) {
+              u = unquote(line)
+              if (!(u in legacy)) {
+                ur_keep[ur_cnt++] = line
+              }
+              continue
+            } else if (line ~ /^[[:space:]]*#/ || line ~ /^[[:space:]]*$/) {
+              continue
+            } else {
+              if (ur_cnt == 0) {
+                print "user_rules: []"
+              } else {
+                print "user_rules:"
+                for (j = 0; j < ur_cnt; j++) print ur_keep[j]
+              }
+              in_ur = 0
+              ur_cnt = 0
+            }
+          }
+
+          if (sec == "filters" && line ~ /^[^[:space:]#]/) {
+            if (!has_blk) {
+              print "  - enabled: true"
+              print "    url: " blk_url
+              print "    name: 拾遗 (双模净化版)"
+              print "    id: 1796697949"
+              has_blk = 1
+            }
+            sec = ""
+          } else if (sec == "whitelist_filters" && line ~ /^[^[:space:]#]/) {
+            if (!has_alw) {
+              print "  - enabled: true"
+              print "    url: " alw_url
+              print "    name: 拾遗 (双模放行)"
+              print "    id: 1796697950"
+              has_alw = 1
+            }
+            sec = ""
+          }
+
+          if (line ~ /^filters:[[:space:]]*\[\][[:space:]]*(#.*)?$/) {
+            print "filters:"
+            sec = "filters"
+            continue
+          }
+          if (line ~ /^filters:[[:space:]]*(#.*)?$/) {
+            print line
+            sec = "filters"
+            continue
+          }
+          if (line ~ /^whitelist_filters:[[:space:]]*\[\][[:space:]]*(#.*)?$/) {
+            print "whitelist_filters:"
+            sec = "whitelist_filters"
+            continue
+          }
+          if (line ~ /^whitelist_filters:[[:space:]]*(#.*)?$/) {
+            print line
+            sec = "whitelist_filters"
+            continue
+          }
+          if (line ~ /^user_rules:[[:space:]]*(#.*)?$/) {
+            in_ur = 1
+            ur_cnt = 0
+            continue
+          }
+
+          if (sec == "filters" && line ~ /^[[:space:]]*url:[[:space:]]*.*liuzq2002\/shiyi\/main\/shiyi-block\.txt/) {
+            sub(/https:\/\/[^[:space:]#]+/, blk_url, line)
+          } else if (sec == "whitelist_filters" && line ~ /^[[:space:]]*url:[[:space:]]*.*liuzq2002\/shiyi\/main\/shiyi-allow\.txt/) {
+            sub(/https:\/\/[^[:space:]#]+/, alw_url, line)
+          }
+
+          print line
+        }
+        if (in_ur) {
+          if (ur_cnt == 0) {
+            print "user_rules: []"
+          } else {
+            print "user_rules:"
+            for (j = 0; j < ur_cnt; j++) print ur_keep[j]
+          }
+        }
+        if (sec == "filters" && !has_blk) {
+          print "  - enabled: true"
+          print "    url: " blk_url
+          print "    name: 拾遗 (双模净化版)"
+          print "    id: 1796697949"
+        } else if (sec == "whitelist_filters" && !has_alw) {
+          print "  - enabled: true"
+          print "    url: " alw_url
+          print "    name: 拾遗 (双模放行)"
+          print "    id: 1796697950"
+        }
+      }
+    ' "$_legacy_file" "$_src_yaml" > "$_out_yaml"
+  }
+
+  MIG_RUN_MODE=$(sed -n 's/^RUN_MODE=//p' "$SCRIPT_DIR/config.prop" 2>/dev/null | head -n 1 | tr -d '"' | tr -d "'" | tr -d '[:space:]')
+  [ "$MIG_RUN_MODE" = "cn" ] || MIG_RUN_MODE="overseas"
+  MIG_CAND_YAML="$STAGE_DIR/AdGuardHome.yaml.migrated"
+  if [ -s "$BIN_DIR/legacy_default_user_rules.txt" ] && \
+     migrate_yaml_to_shiyi_subscriptions "$BIN_DIR/AdGuardHome.yaml" "$BIN_DIR/legacy_default_user_rules.txt" "$MIG_RUN_MODE" "$MIG_CAND_YAML" && \
+     validate_yaml_with_bin "$MIG_CAND_YAML" "$BIN_DIR/AdGuardHome"; then
+    if ! cmp -s "$BIN_DIR/AdGuardHome.yaml" "$MIG_CAND_YAML"; then
+      if move_or_copy_file "$MIG_CAND_YAML" "$BIN_DIR/AdGuardHome.yaml"; then
+        i18n_print "- Migrated factory rules to dual-mode Shiyi subscriptions (user custom rules preserved)" "- 已将出厂规则无损迁移至拾遗双模订阅（用户手动规则已完整保留）"
+      fi
+    fi
+  fi
+  rm -f "$MIG_CAND_YAML" 2>/dev/null || true
+
+  if ! copy_and_verify_file "$BIN_DIR/AdGuardHome.yaml" "$BIN_DIR/AdGuardHome.yaml.bak"; then
     rm -rf "$STAGE_DIR" 2>/dev/null
     fail_install "Failed to preserve AdGuardHome.yaml.bak" "恢复并校验 AdGuardHome.yaml.bak 失败"
   fi

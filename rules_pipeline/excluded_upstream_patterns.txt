@@ -1,0 +1,26 @@
+# AdGuard-Home-GoGoGo Dual-Mode Purifier Denylist
+# Rules in upstream liuzq2002/shiyi-block.txt targeting any of these domains (or
+# their subdomains) are automatically stripped during daily sync so domestic-only
+# blocks never break overseas Google/Apple services or system features.
+
+# Google / Android / GMS core (breaks Chrome/Play/System updates overseas)
+update.googleapis.com
+googleapis.com
+play.google.com
+accounts.google.com
+myaccount.google.com
+gstatic.com
+googleusercontent.com
+gvt1.com
+gvt2.com
+android.com
+
+# Confirmed OEM / app false positives
+find.api.micloud.xiaomi.net
+open.oppomobile.com
+breeno.apps.coloros.com
+map.baidu.com
+oschina.net
+tdid.m.qq.com
+toblog.ctobsnssdk.com
+xp.apple.com

@@ -7,7 +7,7 @@
 #    → 仅按显式白名单更新模式字段 → 校验候选配置 → 保存真实切换前备份 → 原子替换
 #    → 启动并校验核心与防火墙 → 确认成功后提交 RUN_MODE；任一步骤失败自动回退原配置与原状态
 # 3. 显式字段白名单：仅更新 dns.upstream_dns / bootstrap_dns / fallback_dns，以及内置订阅
-#    ID (1721861846, 1740000001, 1721861844) 的已知官方/镜像 URL 映射；其余所有 DNS 参数、
+#    ID (1721861846, 1740000001, 1796697949, 1721861844, 1796697950) 的已知官方/镜像 URL 映射；其余所有 DNS 参数、
 #    缓存、访问控制、DNSSEC、自定义订阅、自定义规则、注释、空列表及合法缩进 100% 保持
 # ==============================================================================
 
@@ -1032,7 +1032,7 @@ write_run_mode_prop() {
 
 # 基于显式字段白名单生成候选 YAML：
 # 1. dns 段仅更新 upstream_dns、bootstrap_dns、fallback_dns 三个列表字段，其余所有字段、注释、缩进、空列表原样保留
-# 2. filters / whitelist_filters 段仅针对内置订阅 ID (1721861846, 1740000001, 1721861844) 且 URL 精确匹配已知官方/镜像地址时映射 URL
+# 2. filters / whitelist_filters 段仅针对内置订阅 ID (1721861846, 1740000001, 1796697949, 1721861844, 1796697950) 且 URL 精确匹配已知官方/镜像地址时映射 URL
 generate_candidate_yaml() {
     src_yaml="$1"
     out_yaml="$2"
@@ -1081,11 +1081,23 @@ generate_candidate_yaml() {
                         } else {
                             sub(/https:\/\/ghfast\.top\/raw\.githubusercontent\.com\/TG-Twilight\/AWAvenue-Ads-Rule\/main\/AWAvenue-Ads-Rule\.txt/, "https://raw.githubusercontent.com/TG-Twilight/AWAvenue-Ads-Rule/main/AWAvenue-Ads-Rule.txt", line)
                         }
+                    } else if (cur_section == "filters" && id_val == "1796697949") {
+                        if (target_mode == "cn") {
+                            sub(/https:\/\/(ghfast\.top\/(https:\/\/)?)?raw\.githubusercontent\.com\/(WEIHEWU\/AdGuard-Home-GoGoGo\/rules\/shiyi-gogogo-block\.txt|liuzq2002\/shiyi\/main\/shiyi-block\.txt)/, "https://ghfast.top/raw.githubusercontent.com/WEIHEWU/AdGuard-Home-GoGoGo/rules/shiyi-gogogo-block.txt", line)
+                        } else {
+                            sub(/https:\/\/(ghfast\.top\/(https:\/\/)?)?raw\.githubusercontent\.com\/(WEIHEWU\/AdGuard-Home-GoGoGo\/rules\/shiyi-gogogo-block\.txt|liuzq2002\/shiyi\/main\/shiyi-block\.txt)/, "https://raw.githubusercontent.com/WEIHEWU/AdGuard-Home-GoGoGo/rules/shiyi-gogogo-block.txt", line)
+                        }
                     } else if (cur_section == "whitelist_filters" && id_val == "1721861844") {
                         if (target_mode == "cn") {
                             sub(/https:\/\/raw\.githubusercontent\.com\/8680\/GOODBYEADS\/master\/data\/rules\/allow\.txt/, "https://ghfast.top/raw.githubusercontent.com/8680/GOODBYEADS/master/data/rules/allow.txt", line)
                         } else {
                             sub(/https:\/\/ghfast\.top\/raw\.githubusercontent\.com\/8680\/GOODBYEADS\/master\/data\/rules\/allow\.txt/, "https://raw.githubusercontent.com/8680/GOODBYEADS/master/data/rules/allow.txt", line)
+                        }
+                    } else if (cur_section == "whitelist_filters" && id_val == "1796697950") {
+                        if (target_mode == "cn") {
+                            sub(/https:\/\/(ghfast\.top\/(https:\/\/)?)?raw\.githubusercontent\.com\/(WEIHEWU\/AdGuard-Home-GoGoGo\/rules\/shiyi-gogogo-allow\.txt|liuzq2002\/shiyi\/main\/shiyi-allow\.txt)/, "https://ghfast.top/raw.githubusercontent.com/WEIHEWU/AdGuard-Home-GoGoGo/rules/shiyi-gogogo-allow.txt", line)
+                        } else {
+                            sub(/https:\/\/(ghfast\.top\/(https:\/\/)?)?raw\.githubusercontent\.com\/(WEIHEWU\/AdGuard-Home-GoGoGo\/rules\/shiyi-gogogo-allow\.txt|liuzq2002\/shiyi\/main\/shiyi-allow\.txt)/, "https://raw.githubusercontent.com/WEIHEWU/AdGuard-Home-GoGoGo/rules/shiyi-gogogo-allow.txt", line)
                         }
                     }
                 }
