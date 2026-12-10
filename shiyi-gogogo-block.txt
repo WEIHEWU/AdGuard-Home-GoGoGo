@@ -1,7 +1,7 @@
 ! Title: 拾遗 · AdGuard-Home-GoGoGo 双模净化拦截规则
 ! Description: 基于 liuzq2002/shiyi 每日自动同步净化（剔除 Google/系统误杀与危险通配符）并融合 GoGoGo 海外/全球隐私规则
 ! Homepage: https://github.com/WEIHEWU/AdGuard-Home-GoGoGo
-! Rules count: 1365
+! Rules count: 1366
 
 ||tnc*-aliec*.zijieapi.com^$important
 ||aiclk.com^$important
@@ -120,7 +120,6 @@
 ||holvxfq.com^$important
 ||iymgmtq.com^$important
 ||eavztdi.com^$important
-||xn--*.com^$important
 ||jiejie51-*.cc^$important
 ||www.cnhan.com^$important
 ||qwcghh.kxlddy.com^$important
@@ -680,7 +679,6 @@
 ||dns.qiyipic.iqiyi.com^$important
 ||dns.weibo.cn^$important
 ||dns.jd.com^$important
-||dns.m.sm.cn^$important
 ||catdot.dianping.com^$important
 ||dot.api.idmzj.com^$important
 ||doh.iqiyi.com^$important
@@ -774,6 +772,7 @@
 ||track.ranfenghd.com^$important
 ||tnc*-alisc*.zijieapi.com^$important
 ||g*fzpt.cn^$important
+||ads-vp5.xhscdn.com^$important
 ||forecast.sina.cn^$important
 ||sdkapp.uve.weibo.com^$important
 ||down.apps.sina.cn^$important
@@ -818,10 +817,11 @@
 ||sogaha.cn^$important
 ||atrace.chelaile.net.cn^$important
 ||cdn.smartimg.chelaile.net.cn^$important
+||adn.tapapis.cn^$important
+||bid.shanghailingye.cn^$important
 ||lf*-data.volccdn.com^$important
 ||irs03.com^$important
 ||lighthouseapi3.dmall.com^$important
-||adn.tapapis.cn^$important
 ||yourongsj.com^$important
 ||halomobi.com^$important
 ||uodoo.com^$important
@@ -1060,6 +1060,7 @@
 ||adn-plus.com.cn^$important
 ||com.bytedance.sdk.com^$important
 ||ugapi.alipay.com^$important
+||dns.m.sm.cn^$important
 ||ad.2bulu.com^$important
 ||cookiebot.com^$important
 ||cookielaw.org^$important
