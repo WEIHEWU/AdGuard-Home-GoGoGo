@@ -1,7 +1,7 @@
 ! Title: 拾遗 · AdGuard-Home-GoGoGo 双模净化放行规则
 ! Description: 融合 liuzq2002/shiyi 国内应用防误杀与 GoGoGo 海外银行/政务/高校/Google/局域网核心放行规则
 ! Homepage: https://github.com/WEIHEWU/AdGuard-Home-GoGoGo
-! Rules count: 266
+! Rules count: 271
 
 @@||127.0.0.0/8^$important
 @@||10.0.0.0/8^$important
@@ -250,6 +250,7 @@
 @@||px.ucweb.com^$important
 @@||adtrack.xiaojukeji.com^$important
 @@||apm-rum.inf.miui.com^$important
+@@||indivi-cdn-v6.shouji.sogou.com^$important
 @@shouji.360.cn^$important
 @@||audid-api.taobao.com^$important
 @@||shopping.ele.me^$important
@@ -269,3 +270,7 @@
 @@||logupdate.avlyun.sec.miui.com^$important
 @@||m.sm.cn^$important,denyallow=dns.m.sm.cn
 @@||cloud.nikke-kr.com^$important
+@@||update.avlyun.sec.miui.com^$important
+@@||miav-cse.avlyun.com^$important
+@@||sdkconf.avlyun.com^$important
+@@||api.miui.security.xiaomi.com^$important

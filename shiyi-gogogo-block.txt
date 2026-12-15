@@ -1,7 +1,7 @@
 ! Title: 拾遗 · AdGuard-Home-GoGoGo 双模净化拦截规则
 ! Description: 基于 liuzq2002/shiyi 每日自动同步净化（剔除 Google/系统误杀与危险通配符）并融合 GoGoGo 海外/全球隐私规则
 ! Homepage: https://github.com/WEIHEWU/AdGuard-Home-GoGoGo
-! Rules count: 1366
+! Rules count: 1365
 
 ||tnc*-aliec*.zijieapi.com^$important
 ||aiclk.com^$important
@@ -59,6 +59,7 @@
 ||kskwai.com^$important
 ||anythinktech.com^$important
 ||birdgesdk.com^$important
+||miwuhuishou.com^$important
 ||topdalao.lanzoui.com^$important
 ||z23r562938.iask.in^$important
 ||zzhc.vnet.cn^$important
@@ -746,7 +747,6 @@
 ||vegslb.com^$important
 ||siomxity.com^$important
 ||lf-fe.fqnovelstatic.com^$important
-||open.douyin.com^$important
 ||vod-settings.bytedanceapi.com^$important
 ||ug-data.mihoyo.com^$important
 ||www.bytedance.com^$important
@@ -1032,8 +1032,6 @@
 ||alibaba-cn-pvg-00001.oss-enet.aliyuncs.com^$important
 ||dcloud.net.cn^$important
 ||flash.sec.miui.com^$important
-||api.sec.miui.com^$important
-||virus-engine.sec.miui.com^$important
 ||detection-aigc.engine.miui.com^$important
 ||fraud-detection.engine.miui.com^$important
 ||dm.wo.com.cn^$important
@@ -1049,6 +1047,7 @@
 ||muc.heytap.com^$important
 ||fxltsbl.com^$important
 ||tydevice.com^$important
+||track.xiachufang.com^$important
 ||adtrack.qianwen.com^$important
 ||clickc.admaster.com.cn^$important
 ||union.eff.qq.com^$important
