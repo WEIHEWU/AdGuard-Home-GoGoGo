@@ -123,8 +123,11 @@ def main() -> int:
             r = normalize_rule_syntax(raw_rule)
             if not r or r in overly_broad_allow:
                 continue
-            if r == "@@input.shouji.sogou.com^$important":
-                r = "@@||input.shouji.sogou.com^$important"
+            # AdGuard Home DNSEngine synthesizes "http://<hostname>"; @@|https:// rules never match.
+            if r.startswith("@@|https://"):
+                continue
+            # Repair missing `||` domain anchor on bare allow rules (e.g. @@shouji.360.cn^$important).
+            r = re.sub(r"^@@([a-z0-9][a-z0-9.-]*\^)", r"@@||\1", r, flags=re.IGNORECASE)
             if r in seen_allow:
                 continue
             # Keep $important allow rules even if GOODBYEADS has a non-$important variant,
@@ -137,7 +140,7 @@ def main() -> int:
     allow_hosts_important = {
         extract_host(r)
         for r in final_allow
-        if "$important" in r and extract_host(r)
+        if "$important" in r and "denyallow=" not in r and extract_host(r)
     }
 
     # 2. Build purified block list (purified shiyi-block + gogogo_extra_block)

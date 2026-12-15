@@ -1,4 +1,10 @@
 [Adblock Plus 2.0]
+! Title: GOODBYEADS
+! Homepage: https://github.com/8680/GOODBYEADS
+! Expires: 12 Hours
+! Version: 2026-10-24 12:01:34（北京时间）
+! Description: 适用于AdGuard的去广告规则，合并优质上游规则并去重整理排列
+! Total count: 122006
 ||*.diwodiwo.xyz^
 ||*.exaapi.com^
 ||*.p2p.huya.com^
@@ -52144,6 +52150,7 @@
 ||imyanmarads.com^
 ||imzahrwl.xyz^
 ||imzog.com/sizo^
+||in-addr.arpa^
 ||in-appadvertising.com^
 ||in-business.vodafone.com^
 ||in-go.experian.com^

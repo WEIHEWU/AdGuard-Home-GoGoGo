@@ -1031,7 +1031,7 @@ write_run_mode_prop() {
 }
 
 # 基于显式字段白名单生成候选 YAML：
-# 1. dns 段仅更新 upstream_dns、bootstrap_dns、fallback_dns 三个列表字段，其余所有字段、注释、缩进、空列表原样保留
+# 1. dns 段仅更新 upstream_dns、bootstrap_dns、fallback_dns 三个列表字段，并在 upstream_mode 为默认 parallel/load_balance 时联动双模策略（用户手设为 fastest_addr 时保留）；其余所有字段、注释、缩进、空列表原样保留
 # 2. filters / whitelist_filters 段仅针对内置订阅 ID (1721861846, 1740000001, 1796697949, 1721861844, 1796697950) 且 URL 精确匹配已知官方/镜像地址时映射 URL
 generate_candidate_yaml() {
     src_yaml="$1"
@@ -1124,6 +1124,16 @@ generate_candidate_yaml() {
                     tpl_count[tpl_key] = 0
                     next
                 }
+                if ($0 ~ /^[[:space:]]+upstream_mode:[[:space:]]*/) {
+                    tpl_key = ""
+                    um = $0
+                    sub(/^[[:space:]]+upstream_mode:[[:space:]]*/, "", um)
+                    sub(/[[:space:]]*#.*$/, "", um)
+                    um = trim(um)
+                    gsub(/^["\047]|["\047]$/, "", um)
+                    tpl_upstream_mode = um
+                    next
+                }
                 if ($0 ~ /^[[:space:]]+[A-Za-z0-9_]+:/) {
                     tpl_key = ""
                     next
@@ -1147,6 +1157,10 @@ generate_candidate_yaml() {
                     if (!seen_dns_key["upstream_dns"]) emit_tpl_dns_key("upstream_dns", dns_child_indent, dns_child_indent "  ")
                     if (!seen_dns_key["bootstrap_dns"]) emit_tpl_dns_key("bootstrap_dns", dns_child_indent, dns_child_indent "  ")
                     if (!seen_dns_key["fallback_dns"]) emit_tpl_dns_key("fallback_dns", dns_child_indent, dns_child_indent "  ")
+                    if (!seen_dns_key["upstream_mode"] && tpl_upstream_mode != "") {
+                        print dns_child_indent "upstream_mode: " tpl_upstream_mode
+                        seen_dns_key["upstream_mode"] = 1
+                    }
                 }
                 skip_dns_list = 0
                 if (/^dns:[[:space:]]*(#.*)?$/) {
@@ -1200,6 +1214,22 @@ generate_candidate_yaml() {
                     }
                     skip_dns_list = 0
                 }
+                if ($0 ~ /^[[:space:]]+upstream_mode:[[:space:]]*/) {
+                    um_indent = $0
+                    sub(/upstream_mode:.*/, "", um_indent)
+                    cur_um = $0
+                    sub(/^[[:space:]]+upstream_mode:[[:space:]]*/, "", cur_um)
+                    sub(/[[:space:]]*#.*$/, "", cur_um)
+                    cur_um = trim(cur_um)
+                    gsub(/^["\047]|["\047]$/, "", cur_um)
+                    seen_dns_key["upstream_mode"] = 1
+                    if (tpl_upstream_mode != "" && (cur_um == "" || cur_um == "parallel" || cur_um == "load_balance")) {
+                        print um_indent "upstream_mode: " tpl_upstream_mode
+                    } else {
+                        print $0
+                    }
+                    next
+                }
                 print $0
                 next
             }
@@ -1229,6 +1259,10 @@ generate_candidate_yaml() {
                 if (!seen_dns_key["upstream_dns"]) emit_tpl_dns_key("upstream_dns", dns_child_indent, dns_child_indent "  ")
                 if (!seen_dns_key["bootstrap_dns"]) emit_tpl_dns_key("bootstrap_dns", dns_child_indent, dns_child_indent "  ")
                 if (!seen_dns_key["fallback_dns"]) emit_tpl_dns_key("fallback_dns", dns_child_indent, dns_child_indent "  ")
+                if (!seen_dns_key["upstream_mode"] && tpl_upstream_mode != "") {
+                    print dns_child_indent "upstream_mode: " tpl_upstream_mode
+                    seen_dns_key["upstream_mode"] = 1
+                }
             }
         }
     ' "$TEMPLATE_FILE" "$src_yaml" > "$out_yaml" 2>/dev/null

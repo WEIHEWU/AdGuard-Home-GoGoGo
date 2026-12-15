@@ -59,6 +59,7 @@
 ||kskwai.com^$important
 ||anythinktech.com^$important
 ||birdgesdk.com^$important
+||miwuhuishou.com^$important
 ||topdalao.lanzoui.com^$important
 ||z23r562938.iask.in^$important
 ||zzhc.vnet.cn^$important
@@ -120,7 +121,6 @@
 ||holvxfq.com^$important
 ||iymgmtq.com^$important
 ||eavztdi.com^$important
-||xn--*.com^$important
 ||jiejie51-*.cc^$important
 ||www.cnhan.com^$important
 ||qwcghh.kxlddy.com^$important
@@ -680,7 +680,6 @@
 ||dns.qiyipic.iqiyi.com^$important
 ||dns.weibo.cn^$important
 ||dns.jd.com^$important
-||dns.m.sm.cn^$important
 ||catdot.dianping.com^$important
 ||dot.api.idmzj.com^$important
 ||doh.iqiyi.com^$important
@@ -748,7 +747,6 @@
 ||vegslb.com^$important
 ||siomxity.com^$important
 ||lf-fe.fqnovelstatic.com^$important
-||open.douyin.com^$important
 ||vod-settings.bytedanceapi.com^$important
 ||ug-data.mihoyo.com^$important
 ||www.bytedance.com^$important
@@ -774,6 +772,7 @@
 ||track.ranfenghd.com^$important
 ||tnc*-alisc*.zijieapi.com^$important
 ||g*fzpt.cn^$important
+||ads-vp5.xhscdn.com^$important
 ||forecast.sina.cn^$important
 ||sdkapp.uve.weibo.com^$important
 ||down.apps.sina.cn^$important
@@ -818,10 +817,11 @@
 ||sogaha.cn^$important
 ||atrace.chelaile.net.cn^$important
 ||cdn.smartimg.chelaile.net.cn^$important
+||adn.tapapis.cn^$important
+||bid.shanghailingye.cn^$important
 ||lf*-data.volccdn.com^$important
 ||irs03.com^$important
 ||lighthouseapi3.dmall.com^$important
-||adn.tapapis.cn^$important
 ||yourongsj.com^$important
 ||halomobi.com^$important
 ||uodoo.com^$important
@@ -1032,8 +1032,6 @@
 ||alibaba-cn-pvg-00001.oss-enet.aliyuncs.com^$important
 ||dcloud.net.cn^$important
 ||flash.sec.miui.com^$important
-||api.sec.miui.com^$important
-||virus-engine.sec.miui.com^$important
 ||detection-aigc.engine.miui.com^$important
 ||fraud-detection.engine.miui.com^$important
 ||dm.wo.com.cn^$important
@@ -1049,6 +1047,7 @@
 ||muc.heytap.com^$important
 ||fxltsbl.com^$important
 ||tydevice.com^$important
+||track.xiachufang.com^$important
 ||adtrack.qianwen.com^$important
 ||clickc.admaster.com.cn^$important
 ||union.eff.qq.com^$important
@@ -1060,6 +1059,7 @@
 ||adn-plus.com.cn^$important
 ||com.bytedance.sdk.com^$important
 ||ugapi.alipay.com^$important
+||dns.m.sm.cn^$important
 ||ad.2bulu.com^$important
 ||cookiebot.com^$important
 ||cookielaw.org^$important

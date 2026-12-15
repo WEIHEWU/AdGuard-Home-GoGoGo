@@ -472,7 +472,8 @@ if [ "$IS_UPGRADE" -eq 1 ]; then
   NEED_SEED_1796697950=0
   [ ! -s "$BIN_DIR/data/filters/1796697949.txt" ] && NEED_SEED_1796697949=1
   [ ! -s "$BIN_DIR/data/filters/1796697950.txt" ] && NEED_SEED_1796697950=1
-  if grep -q 'liuzq2002/shiyi' "$BIN_DIR/AdGuardHome.yaml" 2>/dev/null; then
+  if grep -q 'liuzq2002/shiyi' "$BIN_DIR/AdGuardHome.yaml" 2>/dev/null || \
+     grep -q '^@@||xhscdn\.com\^\$important$' "$BIN_DIR/data/filters/1796697950.txt" 2>/dev/null; then
     NEED_SEED_1796697949=1
     NEED_SEED_1796697950=1
   fi
@@ -640,6 +641,165 @@ if [ "$IS_UPGRADE" -eq 1 ]; then
     fi
   fi
   rm -f "$MIG_CAND_YAML" 2>/dev/null || true
+
+  # 国内模式旧版默认上游无损迁移：仅当老用户处于国内模式且上游仍是未修改的旧版默认双 DoH 时，升级为三网 Anycast DoH+DoT load_balance 防 429 方案；自定义上游 100% 保留
+  migrate_cn_legacy_default_dns() {
+    _src_yaml="$1"
+    _tpl_cn_yaml="$2"
+    _out_yaml="$3"
+    awk '
+      function trim(s) {
+        sub(/^[[:space:]]+/, "", s)
+        sub(/[[:space:]]+$/, "", s)
+        return s
+      }
+      function strip_quotes(s) {
+        s = trim(s)
+        if ((substr(s, 1, 1) == "\047" && substr(s, length(s), 1) == "\047") ||
+            (substr(s, 1, 1) == "\"" && substr(s, length(s), 1) == "\"")) {
+          s = substr(s, 2, length(s) - 2)
+        }
+        return s
+      }
+      function emit_tpl_dns_key(k, key_indent, item_indent,    i, n) {
+        n = tpl_count[k] + 0
+        if (n == 0) {
+          print key_indent k ": []"
+        } else {
+          print key_indent k ":"
+          for (i = 1; i <= n; i++) print item_indent "- " tpl_items[k, i]
+        }
+        seen_dns_key[k] = 1
+      }
+      FILENAME == ARGV[1] {
+        if (/^dns:[[:space:]]*(#.*)?$/) { in_tpl = 1; tk = ""; next }
+        if (in_tpl && /^[^[:space:]#]/) { in_tpl = 0; tk = "" }
+        if (in_tpl) {
+          if ($0 ~ /^[[:space:]]+(upstream_dns|bootstrap_dns|fallback_dns):[[:space:]]*(\[\])?[[:space:]]*(#.*)?$/) {
+            tk = $0; sub(/^[[:space:]]+/, "", tk); sub(/:.*/, "", tk)
+            tpl_count[tk] = 0
+            next
+          }
+          if ($0 ~ /^[[:space:]]+upstream_mode:[[:space:]]*/) {
+            tk = ""
+            um = $0; sub(/^[[:space:]]+upstream_mode:[[:space:]]*/, "", um); sub(/[[:space:]]*#.*$/, "", um)
+            tpl_upstream_mode = strip_quotes(um)
+            next
+          }
+          if ($0 ~ /^[[:space:]]+[A-Za-z0-9_]+:/) { tk = ""; next }
+          if (tk != "" && $0 ~ /^[[:space:]]*-[[:space:]]+/) {
+            v = $0; sub(/^[[:space:]]*-[[:space:]]+/, "", v)
+            tpl_items[tk, ++tpl_count[tk]] = v
+          }
+        }
+        next
+      }
+      {
+        raw[NR_Y++] = $0
+        if (/^dns:[[:space:]]*(#.*)?$/) { in_dns = 1; cur_k = ""; next }
+        if (in_dns && /^[^[:space:]#]/) { in_dns = 0; cur_k = "" }
+        if (in_dns) {
+          if ($0 ~ /^[[:space:]]+upstream_dns_file:[[:space:]]*/) {
+            udf = $0; sub(/^[[:space:]]+upstream_dns_file:[[:space:]]*/, "", udf); sub(/[[:space:]]*#.*$/, "", udf)
+            if (strip_quotes(udf) != "") custom_dns = 1
+            cur_k = ""
+            next
+          }
+          if ($0 ~ /^[[:space:]]+upstream_dns:[[:space:]]*(\[\])?[[:space:]]*(#.*)?$/) {
+            cur_k = "upstream_dns"
+            next
+          }
+          if ($0 ~ /^[[:space:]]+[A-Za-z0-9_]+:/) { cur_k = ""; next }
+          if (cur_k == "upstream_dns" && $0 ~ /^[[:space:]]*-[[:space:]]+/) {
+            v = $0; sub(/^[[:space:]]*-[[:space:]]+/, "", v); sub(/[[:space:]]*#.*$/, "", v)
+            cur_up[++cur_up_n] = strip_quotes(v)
+          }
+        }
+      }
+      END {
+        is_legacy_cn = (!custom_dns && cur_up_n == 2 &&
+          ((cur_up[1] == "https://223.5.5.5/dns-query" && cur_up[2] == "https://1.12.12.12/dns-query") ||
+           (cur_up[1] == "https://1.12.12.12/dns-query" && cur_up[2] == "https://223.5.5.5/dns-query")))
+        if (!is_legacy_cn) {
+          for (i = 0; i < NR_Y; i++) print raw[i]
+          exit 0
+        }
+        cur_sec = ""; skip_list = 0; dns_indent = ""
+        for (i = 0; i < NR_Y; i++) {
+          line = raw[i]
+          if (line ~ /^[^[:space:]#]/) {
+            if (cur_sec == "dns") {
+              if (dns_indent == "") dns_indent = "  "
+              if (!seen_dns_key["upstream_dns"]) emit_tpl_dns_key("upstream_dns", dns_indent, dns_indent "  ")
+              if (!seen_dns_key["bootstrap_dns"]) emit_tpl_dns_key("bootstrap_dns", dns_indent, dns_indent "  ")
+              if (!seen_dns_key["fallback_dns"]) emit_tpl_dns_key("fallback_dns", dns_indent, dns_indent "  ")
+              if (!seen_dns_key["upstream_mode"] && tpl_upstream_mode != "") {
+                print dns_indent "upstream_mode: " tpl_upstream_mode
+                seen_dns_key["upstream_mode"] = 1
+              }
+            }
+            skip_list = 0
+            cur_sec = (line ~ /^dns:[[:space:]]*(#.*)?$/) ? "dns" : ""
+            dns_indent = ""
+            print line
+            continue
+          }
+          if (cur_sec == "dns") {
+            if (dns_indent == "" && line ~ /^[[:space:]]+[A-Za-z0-9_]+:/) {
+              dns_indent = line; sub(/[A-Za-z0-9_]+:.*/, "", dns_indent)
+            }
+            if (line ~ /^[[:space:]]+(upstream_dns|bootstrap_dns|fallback_dns):[[:space:]]*(\[\])?[[:space:]]*(#.*)?$/) {
+              k_ind = line; sub(/[A-Za-z0-9_]+:.*/, "", k_ind)
+              k_nm = line; sub(/^[[:space:]]+/, "", k_nm); sub(/:.*/, "", k_nm)
+              emit_tpl_dns_key(k_nm, k_ind, k_ind "  ")
+              skip_list = 1
+              continue
+            }
+            if (skip_list) {
+              if (line ~ /^[[:space:]]*-[[:space:]]*/ && line !~ /^[[:space:]]*#/) continue
+              if (line ~ /^[[:space:]]*#/ || line ~ /^[[:space:]]*$/) { print line; continue }
+              skip_list = 0
+            }
+            if (line ~ /^[[:space:]]+upstream_mode:[[:space:]]*/) {
+              u_ind = line; sub(/upstream_mode:.*/, "", u_ind)
+              u_val = line; sub(/^[[:space:]]+upstream_mode:[[:space:]]*/, "", u_val); sub(/[[:space:]]*#.*$/, "", u_val)
+              u_val = strip_quotes(u_val)
+              seen_dns_key["upstream_mode"] = 1
+              if (tpl_upstream_mode != "" && (u_val == "" || u_val == "parallel" || u_val == "load_balance")) {
+                print u_ind "upstream_mode: " tpl_upstream_mode
+              } else {
+                print line
+              }
+              continue
+            }
+          }
+          print line
+        }
+        if (cur_sec == "dns") {
+          if (dns_indent == "") dns_indent = "  "
+          if (!seen_dns_key["upstream_dns"]) emit_tpl_dns_key("upstream_dns", dns_indent, dns_indent "  ")
+          if (!seen_dns_key["bootstrap_dns"]) emit_tpl_dns_key("bootstrap_dns", dns_indent, dns_indent "  ")
+          if (!seen_dns_key["fallback_dns"]) emit_tpl_dns_key("fallback_dns", dns_indent, dns_indent "  ")
+          if (!seen_dns_key["upstream_mode"] && tpl_upstream_mode != "") {
+            print dns_indent "upstream_mode: " tpl_upstream_mode
+          }
+        }
+      }
+    ' "$_tpl_cn_yaml" "$_src_yaml" > "$_out_yaml"
+  }
+
+  if [ "$MIG_RUN_MODE" = "cn" ] && [ -s "$BIN_DIR/AdGuardHome_cn.yaml" ]; then
+    MIG_DNS_YAML="$STAGE_DIR/AdGuardHome.yaml.cndns"
+    if migrate_cn_legacy_default_dns "$BIN_DIR/AdGuardHome.yaml" "$BIN_DIR/AdGuardHome_cn.yaml" "$MIG_DNS_YAML" && \
+       validate_yaml_with_bin "$MIG_DNS_YAML" "$BIN_DIR/AdGuardHome"; then
+      if ! cmp -s "$BIN_DIR/AdGuardHome.yaml" "$MIG_DNS_YAML"; then
+        if move_or_copy_file "$MIG_DNS_YAML" "$BIN_DIR/AdGuardHome.yaml"; then
+          i18n_print "- Upgraded default CN upstreams to BGP Anycast DoH+DoT load_balance (custom upstreams preserved)" "- 已将国内模式旧版默认上游平滑升级为三网 Anycast DoH+DoT 负载均衡防 429 方案（自定义上游不受影响）"
+        fi
+      fi
+    fi
+    rm -f "$MIG_DNS_YAML" 2>/dev/null || true
+  fi
 
   if ! copy_and_verify_file "$BIN_DIR/AdGuardHome.yaml" "$BIN_DIR/AdGuardHome.yaml.bak"; then
     rm -rf "$STAGE_DIR" 2>/dev/null

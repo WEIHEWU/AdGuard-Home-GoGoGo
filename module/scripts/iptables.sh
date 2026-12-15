@@ -92,6 +92,7 @@ IPV6_DNS_MODE_FILE="$(resolve_abs_path "$RUN_DIR/agh_ipv6_dns_mode")"
 SNI_FW_MODE_FILE="$(resolve_abs_path "$RUN_DIR/agh_sni_fw_mode")"
 SNI_QUEUE_NUM_FILE="$(resolve_abs_path "$RUN_DIR/agh_sni_queue_num")"
 SNI_PORTS_FILE="$(resolve_abs_path "$RUN_DIR/agh_sni_ports")"
+OWN_CHAINS_SNAPSHOT_FILE="$(resolve_abs_path "$RUN_DIR/agh_own_chains.snap")"
 
 if [ -f "$SCRIPT_DIR/diag_log.sh" ]; then
     . "$SCRIPT_DIR/diag_log.sh"
@@ -965,10 +966,56 @@ clean_legacy_conflicts() {
     while ip6tables -w 2 -D OUTPUT -p tcp --dport 53 -j REJECT 2>/dev/null; do :; done
 }
 
-# 解析放行名单 (/data/adb/agh/app-allow.txt) 对应的 Android 应用 UID，实现内核层 0 延迟精准按应用分流
+# 解析放行名单 (/data/adb/agh/app-allow.txt) 对应的 Android 应用 UID（自动展开多用户/双开分身/工作资料 UID），实现内核层 0 延迟精准按应用分流
 get_allowlist_uids() {
-    [ -s "$AGH_DIR/app-allow.txt" ] && [ -r /data/system/packages.list ] || return 0
-    awk '
+    _pkg_list="${AGH_PACKAGES_LIST:-/data/system/packages.list}"
+    _user_root="${AGH_USER_DATA_ROOT:-/data/user}"
+    _user_de_root="${AGH_USER_DE_ROOT:-/data/user_de}"
+    [ -s "$AGH_DIR/app-allow.txt" ] && [ -r "$_pkg_list" ] || return 0
+
+    _extra_users=""
+    for _u_root in "$_user_root" "$_user_de_root"; do
+        [ -d "$_u_root" ] || continue
+        for _u_dir in "$_u_root"/[0-9]*; do
+            [ -d "$_u_dir" ] || continue
+            _uid_prof="${_u_dir##*/}"
+            case "$_uid_prof" in
+                ''|0|*[!0-9]*) continue ;;
+            esac
+            case " $_extra_users " in
+                *" $_uid_prof "*) ;;
+                *) _extra_users="${_extra_users}${_extra_users:+ }$_uid_prof" ;;
+            esac
+        done
+    done
+
+    _seen_uids=" "
+    while IFS=' ' read -r _pkg _base_uid; do
+        [ -n "$_pkg" ] && [ -n "$_base_uid" ] || continue
+        case " $_seen_uids " in
+            *" $_base_uid "*) ;;
+            *)
+                printf '%s\n' "$_base_uid"
+                _seen_uids="${_seen_uids}${_base_uid} "
+                ;;
+        esac
+        if [ -n "$_extra_users" ] && [ "$_base_uid" -ge 10000 ] && [ "$_base_uid" -lt 100000 ]; then
+            _app_id=$((_base_uid % 100000))
+            for _u_prof in $_extra_users; do
+                if [ -d "$_user_root/$_u_prof/$_pkg" ] || [ -d "$_user_de_root/$_u_prof/$_pkg" ]; then
+                    _clone_uid=$((_u_prof * 100000 + _app_id))
+                    case " $_seen_uids " in
+                        *" $_clone_uid "*) ;;
+                        *)
+                            printf '%s\n' "$_clone_uid"
+                            _seen_uids="${_seen_uids}${_clone_uid} "
+                            ;;
+                    esac
+                fi
+            done
+        fi
+    done <<EOF
+$(awk '
         NR == FNR {
             sub(/\r$/, "")
             gsub(/^[[:space:]]+|[[:space:]]+$/, "")
@@ -976,9 +1023,10 @@ get_allowlist_uids() {
             next
         }
         ($1 in allow) && $2 ~ /^[0-9]+$/ {
-            if (!seen[$2]++) print $2
+            if (!seen_pkg[$1]++) print $1, $2
         }
-    ' "$AGH_DIR/app-allow.txt" /data/system/packages.list 2>/dev/null
+    ' "$AGH_DIR/app-allow.txt" "$_pkg_list" 2>/dev/null)
+EOF
 }
 
 # 首包级低功耗 mangle 表 SNI 队列规则（仅查 TLS 握手前 8 包 + 强制 --queue-bypass + 严禁修改任何 sysctl 内核参数）
@@ -1444,7 +1492,12 @@ post_apply_check() {
     [ "$adg_gid_ln" -lt "$adg_udp_ln" ] && [ "$adg_gid_ln" -lt "$adg_tcp_ln" ] || return 1
 
     iptables -w 2 -t filter -C OUTPUT -j ADGUARD_DOT >/dev/null 2>&1 || return 1
+    dot_chain=$(iptables -w 2 -t filter -S ADGUARD_DOT 2>/dev/null) || return 1
+    printf '%s\n' "$dot_chain" | grep -q -- '^-A ADGUARD_DOT .*853' || return 1
+
     iptables -w 2 -t filter -C INPUT -j AGH_INPUT >/dev/null 2>&1 || return 1
+    inp_chain=$(iptables -w 2 -t filter -S AGH_INPUT 2>/dev/null) || return 1
+    printf '%s\n' "$inp_chain" | grep -qE -- "^-A AGH_INPUT .*-p (udp|tcp) .*--dport ${port_chk}([[:space:]]|\$).*-j DROP" || return 1
 
     v6_mode=$(cat "$IPV6_DNS_MODE_FILE" 2>/dev/null)
     case "$v6_mode" in
@@ -1460,6 +1513,8 @@ post_apply_check() {
             ;;
         filter)
             ip6tables -w 2 -C OUTPUT -j ADGUARD6 >/dev/null 2>&1 || return 1
+            adg6_f_chain=$(ip6tables -w 2 -t filter -S ADGUARD6 2>/dev/null) || return 1
+            printf '%s\n' "$adg6_f_chain" | grep -q -- '^-A ADGUARD6 .*--dport 53' || return 1
             ;;
         none)
             ;;
@@ -1512,6 +1567,35 @@ post_apply_check() {
     return 0
 }
 
+# 生成并原子落盘自有小链基准快照（供 service.sh 10 分钟低频防篡改/防清空核验，不记录系统主链避免误报）
+build_own_chains_snapshot() {
+    _snap_v6=""
+    [ -r "$IPV6_DNS_MODE_FILE" ] && { IFS= read -r _snap_v6 < "$IPV6_DNS_MODE_FILE" 2>/dev/null || _snap_v6=""; }
+    _snap_sni=""
+    [ -r "$SNI_FW_MODE_FILE" ] && { IFS= read -r _snap_sni < "$SNI_FW_MODE_FILE" 2>/dev/null || _snap_sni=""; }
+
+    printf '[ADGUARD]\n%s\n' "$(iptables -w 2 -t nat -S ADGUARD 2>/dev/null || true)"
+    printf '[ADGUARD_DOT]\n%s\n' "$(iptables -w 2 -t filter -S ADGUARD_DOT 2>/dev/null || true)"
+    printf '[AGH_INPUT]\n%s\n' "$(iptables -w 2 -t filter -S AGH_INPUT 2>/dev/null || true)"
+    if [ "$_snap_v6" = "nat" ]; then
+        printf '[ADGUARD6_NAT]\n%s\n' "$(ip6tables -w 2 -t nat -S ADGUARD6_NAT 2>/dev/null || true)"
+    elif [ "$_snap_v6" = "filter" ]; then
+        printf '[ADGUARD6]\n%s\n' "$(ip6tables -w 2 -t filter -S ADGUARD6 2>/dev/null || true)"
+    fi
+    if [ "${ENABLE_SNI:-1}" != "0" ] && [ "$_snap_sni" != "unsupported" ] && [ "$_snap_sni" != "disabled" ]; then
+        printf '[AGH_SNI]\n%s\n' "$(iptables -w 2 -t mangle -S AGH_SNI 2>/dev/null || true)"
+    fi
+}
+
+save_own_chains_snapshot() {
+    _snap_tmp="${OWN_CHAINS_SNAPSHOT_FILE}.tmp.$$"
+    if build_own_chains_snapshot > "$_snap_tmp" 2>/dev/null && [ -s "$_snap_tmp" ]; then
+        mv -f "$_snap_tmp" "$OWN_CHAINS_SNAPSHOT_FILE" 2>/dev/null || rm -f "$_snap_tmp" 2>/dev/null
+    else
+        rm -f "$_snap_tmp" 2>/dev/null
+    fi
+}
+
 # 彻底清理可能残留的热点策略路由与转发规则
 clean_hotspot_rules() {
     ip rule del pref 99 2>/dev/null
@@ -1547,7 +1631,7 @@ clean_all_rules() {
     ip6tables -w 2 -t filter -X ADGUARD_DOT 2>/dev/null
     clean_sni_rules
     clean_hotspot_rules
-    rm -f "$AGH_DIR/app_pause_active" "$AGH_DIR/vpn_mode_status" "$IPV6_DNS_MODE_FILE" "$SNI_FW_MODE_FILE" "$SNI_QUEUE_NUM_FILE" "$SNI_PORTS_FILE" 2>/dev/null
+    rm -f "$AGH_DIR/app_pause_active" "$AGH_DIR/vpn_mode_status" "$IPV6_DNS_MODE_FILE" "$SNI_FW_MODE_FILE" "$SNI_QUEUE_NUM_FILE" "$SNI_PORTS_FILE" "$OWN_CHAINS_SNAPSHOT_FILE" 2>/dev/null
 
     cleanup_err=0
     iptables -w 2 -t nat -C OUTPUT -j ADGUARD >/dev/null 2>&1 && cleanup_err=1
@@ -1650,6 +1734,7 @@ case "${1:-}" in
             clean_legacy_conflicts
             clean_hotspot_rules
             if apply_rules && post_apply_check "$redir_port"; then
+                save_own_chains_snapshot
                 dns_flushed=0
                 refresh_network && dns_flushed=1
                 echo "AGH_REPAIR_RESULT status=ok stage=completed branch=iptables_reload dns_flushed=$dns_flushed"
@@ -1678,6 +1763,7 @@ case "${1:-}" in
                 [ -n "${AGH_SWITCH_OP_ID:-}" ] && [ -z "${AGH_MONO_CLOCK_SOURCE:-}" ] && { init_monotonic_clock || true; }
                 t_post_start=$(mono_now_ms || true)
                 if post_apply_check "$redir_port"; then
+                    save_own_chains_snapshot
                     t_post_end=$(mono_now_ms || true)
                     log_stage_timing "post_mount_check" "ok" "$t_post_start" "$t_post_end" "port=$redir_port"
                     dns_flushed=0

@@ -106,6 +106,7 @@ IPV6_DNS_MODE_FILE="$(resolve_abs_path "$RUN_DIR/agh_ipv6_dns_mode")"
 SNI_FW_MODE_FILE="$(resolve_abs_path "$RUN_DIR/agh_sni_fw_mode")"
 SNI_QUEUE_NUM_FILE="$(resolve_abs_path "$RUN_DIR/agh_sni_queue_num")"
 SNI_PORTS_FILE="$(resolve_abs_path "$RUN_DIR/agh_sni_ports")"
+OWN_CHAINS_SNAPSHOT_FILE="$(resolve_abs_path "$RUN_DIR/agh_own_chains.snap")"
 
 # 系统语言检测
 locale=$(getprop persist.sys.locale 2>/dev/null)
@@ -1638,12 +1639,25 @@ nat_rules_healthy() {
     [ "$_adg_lo_udp" -eq 1 ] && [ "$_adg_lo_tcp" -eq 1 ] && [ "$_adg_gid" -eq 1 ] && \
         [ "$_adg_udp" -eq 1 ] && [ "$_adg_tcp" -eq 1 ] || return 1
 
-    # 2. filter 表 ADGUARD_DOT 与 AGH_INPUT 主链跳转检查 (-C)
+    # 2. filter 表 ADGUARD_DOT 与 AGH_INPUT 主链跳转检查 (-C) 与自有链非空核验 (-S)
     iptables -w 2 -t filter -C OUTPUT -j ADGUARD_DOT >/dev/null 2>&1 || return 1
+    _dot_chain="$(iptables -w 2 -t filter -S ADGUARD_DOT 2>/dev/null || true)"
+    case "$_dot_chain" in
+        *"-A ADGUARD_DOT "*"853"*) ;;
+        *) return 1 ;;
+    esac
+
     iptables -w 2 -t filter -C INPUT -j AGH_INPUT >/dev/null 2>&1 || return 1
+    _inp_chain="$(iptables -w 2 -t filter -S AGH_INPUT 2>/dev/null || true)"
+    case "$_inp_chain" in
+        *"-A AGH_INPUT "*"--dport $check_port"*"-j DROP"*) ;;
+        *) return 1 ;;
+    esac
 
     # 3. IPv6 接管链精确检查（依据挂载时记录的实际内核能力模式，避免不支持 ip6tables nat 的内核无限重挂）
     v6_mode=""
+    _adg6_chain=""
+    _adg6_f_chain=""
     [ -r "$IPV6_DNS_MODE_FILE" ] && { IFS= read -r v6_mode < "$IPV6_DNS_MODE_FILE" 2>/dev/null || v6_mode=""; }
     if [ "$v6_mode" = "nat" ]; then
         ip6tables -w 2 -t nat -C OUTPUT -j ADGUARD6_NAT >/dev/null 2>&1 || return 1
@@ -1671,11 +1685,17 @@ nat_rules_healthy() {
         [ "$_adg6_gid" -eq 1 ] && [ "$_adg6_udp" -eq 1 ] && [ "$_adg6_tcp" -eq 1 ] || return 1
     elif [ "$v6_mode" = "filter" ]; then
         ip6tables -w 2 -t filter -C OUTPUT -j ADGUARD6 >/dev/null 2>&1 || return 1
+        _adg6_f_chain="$(ip6tables -w 2 -t filter -S ADGUARD6 2>/dev/null || true)"
+        case "$_adg6_f_chain" in
+            *"-A ADGUARD6 "*"--dport 53"*) ;;
+            *) return 1 ;;
+        esac
     fi
 
     # 4. mangle 表 AGH_SNI 自有链检查（OUTPUT 跳转用 -C，AGH_SNI 用单链 -S 纯 Shell 解析，规避 iptables-nft -C 对 connbytes+NFQUEUE 的误判）
+    _sni_chain=""
+    sni_fw_mode=""
     if [ "$check_sni" = "1" ]; then
-        sni_fw_mode=""
         [ -r "$SNI_FW_MODE_FILE" ] && { IFS= read -r sni_fw_mode < "$SNI_FW_MODE_FILE" 2>/dev/null || sni_fw_mode=""; }
         if [ "$sni_fw_mode" != "unsupported" ] && [ "$sni_fw_mode" != "disabled" ]; then
             sni_queue="0"
@@ -1744,6 +1764,27 @@ nat_rules_healthy() {
                     *) return 1 ;;
                 esac
             done
+        fi
+    fi
+
+    # 5. 低频自有小链精确快照比对（纯内存字符串比较，0 新增 iptables fork，精准检出被插入/删改/清空）
+    if [ -s "$OWN_CHAINS_SNAPSHOT_FILE" ]; then
+        _cur_own_snap="$(
+            printf '[ADGUARD]\n%s\n' "$_adg_chain"
+            printf '[ADGUARD_DOT]\n%s\n' "$_dot_chain"
+            printf '[AGH_INPUT]\n%s\n' "$_inp_chain"
+            if [ "$v6_mode" = "nat" ]; then
+                printf '[ADGUARD6_NAT]\n%s\n' "$_adg6_chain"
+            elif [ "$v6_mode" = "filter" ]; then
+                printf '[ADGUARD6]\n%s\n' "$_adg6_f_chain"
+            fi
+            if [ "$check_sni" = "1" ] && [ "$sni_fw_mode" != "unsupported" ] && [ "$sni_fw_mode" != "disabled" ]; then
+                printf '[AGH_SNI]\n%s\n' "$_sni_chain"
+            fi
+        )"
+        _exp_own_snap="$(cat "$OWN_CHAINS_SNAPSHOT_FILE" 2>/dev/null || true)"
+        if [ -n "$_exp_own_snap" ] && [ "$_cur_own_snap" != "$_exp_own_snap" ]; then
+            return 1
         fi
     fi
     return 0

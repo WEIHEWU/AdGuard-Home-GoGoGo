@@ -31,23 +31,24 @@ dns:
   refuse_any: true
   upstream_dns:
     - https://223.5.5.5/dns-query
+    - tls://223.6.6.6
     - https://1.12.12.12/dns-query
   upstream_dns_file: ""
   bootstrap_dns:
     - 223.5.5.5
     - 119.29.29.29
+    - 180.184.1.1
     - 223.6.6.6
-    - 1.1.1.1
-    - 8.8.8.8
     - '2400:3200::1'
     - '2402:4e00::'
   fallback_dns:
-    - https://223.5.5.5/dns-query
+    - tls://120.53.53.53
     - https://223.6.6.6/dns-query
-    - https://1.12.12.12/dns-query
-    - https://1.1.1.1/dns-query
-    - https://8.8.8.8/dns-query
-  upstream_mode: parallel
+    - https://120.53.53.53/dns-query
+    - https://101.226.4.6/dns-query
+    - https://123.125.81.6/dns-query
+    - https://221.181.72.233/dns-query
+  upstream_mode: load_balance
   fastest_timeout: 1s
   allowed_clients: []
   disallowed_clients: []
