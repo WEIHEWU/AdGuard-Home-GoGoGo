@@ -25,6 +25,7 @@
 @@||android.com^$important
 @@||gvt1.com^$important
 @@||gvt2.com^$important
+@@||xn--ngstr-lra8j.com^$important
 @@||ggpht.com^$important
 @@||payments.google.com^$important
 @@||wallet.google.com^$important
@@ -138,11 +139,11 @@
 @@||qlogo.cn^$important
 @@||servicewechat.com^$important
 @@||tenpay.com^$important
-@@||alipay.com^$important
+@@||alipay.com^$important,denyallow=ugapi.alipay.com|collect.alipay.com|loggw.alipay.com|loggw-ex.alipay.com|loggw-exsdk.alipay.com|openmonitor.alipay.com
 @@||alipayobjects.com^$important
 @@||intl.alipay.com^$important
-@@||xiaohongshu.com^$important
-@@||xhscdn.com^$important
+@@||xiaohongshu.com^$important,denyallow=apm-fe.xiaohongshu.com|apm-native.xiaohongshu.com|apm-track.xiaohongshu.com|spider-tracker.xiaohongshu.com|t2.xiaohongshu.com
+@@||xhscdn.com^$important,denyallow=ads-vp5.xhscdn.com|ads-img-al.xhscdn.com|ads-img-bak.xhscdn.com|ads-img-qc.xhscdn.com|ads-video-al.xhscdn.com|ads-video-qc.xhscdn.com
 @@||passport.bilibili.com^$important
 @@||api.bilibili.com^$important
 @@||bilivideo.com^$important
@@ -197,7 +198,6 @@
 @@||aiinput.shouji.sogou.com^$important
 @@||api.shouji.sogou.com^$important
 @@||srv.android.shouji.sogou.com^$important
-@@|https://shouji.sogou.com^$important
 @@|http://shouji.sogou.com^$important
 @@||hpplay.cn^$important
 @@||toblog.ctobsnssdk.com^$important
@@ -251,7 +251,7 @@
 @@||adtrack.xiaojukeji.com^$important
 @@||apm-rum.inf.miui.com^$important
 @@||indivi-cdn-v6.shouji.sogou.com^$important
-@@shouji.360.cn^$important
+@@||shouji.360.cn^$important
 @@||audid-api.taobao.com^$important
 @@||shopping.ele.me^$important
 @@||locprivate-tostc.sf-express.com^$important
