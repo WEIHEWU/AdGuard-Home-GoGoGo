@@ -24,7 +24,7 @@ jobs:
         run: |
           case "${GITHUB_REF_NAME:-}" in
             v*) VERSION_TAG="$GITHUB_REF_NAME" ;;
-            *)  VERSION_TAG="v20261223.1" ;;
+            *)  VERSION_TAG="v20261223.2" ;;
           esac
           VERSION_DATE="${VERSION_TAG#v}"
           case "$VERSION_TAG" in
@@ -59,12 +59,11 @@ jobs:
             适用于 Magisk / KernelSU / APatch 的 AdGuard Home 本地 DNS 去广告与防劫持模块。
 
             - **Core (`v2026-12-23`)**: `12,386,428 B` · SHA-256 `4855b7f5e5bc14fd9167a0f0e66a78f772263d85bf0f8eb37238adf61403ea1f`
-            - **Manager (`v2.24.33+203`)**: `8,884,478 B` · SHA-256 `20cd566a61fc33ccc4b05b18594b337d22aacbd2cc99d1f060a8bf3ef14d24a9`
+            - **Manager (`v2.25.0+204`)**: `8,924,927 B` · SHA-256 `0b6757399c5a696cd4bfcb5137c9351c1d156ff331506daa9b36efc62b8e2fcc`
 
             #### 本次更新
-            - **彻底替换已失效 `ghfast.top` 镜像并自动修复老配置（海外模式零改动）**：针对 `ghfast.top` 域名全局失效（`NXDOMAIN`）导致国内模式规则订阅更新失败的问题，全面切换为企业级 `https://cdn.jsdelivr.net/gh/...` CDN 源；`switch_mode.sh` 双向切换同步兼容自愈旧版 `ghfast.top` 地址，`customize.sh` 升级安装时自动无损替换 5 条内置规则的死链（用户自定义订阅 100% 保留），并刷新全部 7 份离线订阅快照；
-            - **Core `v2026-12-23` 零后台按需修复 Android `netd` 分应用白名单盲区**：针对 Android 系统 `netd`（`DNSResolver`）代发 DNS 导致 `iptables -m owner --uid-owner` 无法放行系统解析查询的底层痛点，`iptables.sh` 将展开后的多用户/双开白名单 UID 原子同步至 `/data/adb/agh/app-allow-uids.txt`（空白名单时自动删除，零额外开销）；Core 仅在白名单非空且域名命中拦截规则时按需查询 `/proc/net/{udp,udp6,tcp,tcp6}` 套接字 `sk_uid`，跳过过滤与 ECH 剥离并双向置 `TTL=0` 阻断 `netd` 跨应用缓存串扰（不新增任何后台守护进程，二进制体积零膨胀）；
-            - **Manager `v2.24.33+203` 查询日志新增「SNI 拦截」服务端精确筛选标签**：查询日志页顶部新增「SNI 拦截」筛选标签，直连 Core `/control/querylog?reason=FilteredSNI` 接口，一键精准定位 NFQUEUE 首包阻断事件。
+            - **内置 Manager `v2.25.0+204` 全新「克制液态玻璃」UI 升级**：基于 Flutter 3.47 Impeller 原生 GLSL 片元着色器（`liquid_glass.frag`）打造酷安风悬浮液态玻璃底栏（按住弹出放大折射透镜 + 跟手速度形变 + 欠阻尼弹簧过冲吸附）、果冻双弹簧液态开关、大标题滚动收缩毛玻璃顶栏、骨架屏扫光加载与液态玻璃搜索胶囊；静止状态零后台耗电、不支持设备自动降级，并在「设置 → 外观与视觉」保留一键切回经典扁平 MIUIX 与深浅色主题开关；
+            - **包含 `v20261223.1` 全部底层改进**：国内模式 5 条规则全面替换失效 `ghfast.top` 为 `cdn.jsdelivr.net` CDN 并自动修复老配置、Core `v2026-12-23` 零后台按需 Android `netd` 分应用白名单放行（双向 `TTL=0` 隔离跨应用缓存）、查询日志「SNI 拦截」服务端筛选及 7 份离线规则快照刷新。
           files: |
             releases/AdGuard_Home_gogogo_${{ env.VERSION_DATE }}.zip
             releases/AdGuardHomeManager.apk
