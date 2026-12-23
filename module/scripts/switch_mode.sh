@@ -1071,33 +1071,33 @@ generate_candidate_yaml() {
                 if (line ~ /^[[:space:]]*url:[[:space:]]*/) {
                     if (cur_section == "filters" && id_val == "1721861846") {
                         if (target_mode == "cn") {
-                            sub(/https:\/\/raw\.githubusercontent\.com\/8680\/GOODBYEADS\/master\/data\/rules\/dns\.txt/, "https://ghfast.top/raw.githubusercontent.com/8680/GOODBYEADS/master/data/rules/dns.txt", line)
+                            sub(/https:\/\/((ghfast\.top\/(https:\/\/)?)?raw\.githubusercontent\.com\/8680\/GOODBYEADS\/master\/data\/rules\/dns\.txt|cdn\.jsdelivr\.net\/gh\/8680\/GOODBYEADS@master\/data\/rules\/dns\.txt)/, "https://cdn.jsdelivr.net/gh/8680/GOODBYEADS@master/data/rules/dns.txt", line)
                         } else {
-                            sub(/https:\/\/ghfast\.top\/raw\.githubusercontent\.com\/8680\/GOODBYEADS\/master\/data\/rules\/dns\.txt/, "https://raw.githubusercontent.com/8680/GOODBYEADS/master/data/rules/dns.txt", line)
+                            sub(/https:\/\/((ghfast\.top\/(https:\/\/)?)?raw\.githubusercontent\.com\/8680\/GOODBYEADS\/master\/data\/rules\/dns\.txt|cdn\.jsdelivr\.net\/gh\/8680\/GOODBYEADS@master\/data\/rules\/dns\.txt)/, "https://raw.githubusercontent.com/8680/GOODBYEADS/master/data/rules/dns.txt", line)
                         }
                     } else if (cur_section == "filters" && id_val == "1740000001") {
                         if (target_mode == "cn") {
-                            sub(/https:\/\/raw\.githubusercontent\.com\/TG-Twilight\/AWAvenue-Ads-Rule\/main\/AWAvenue-Ads-Rule\.txt/, "https://ghfast.top/raw.githubusercontent.com/TG-Twilight/AWAvenue-Ads-Rule/main/AWAvenue-Ads-Rule.txt", line)
+                            sub(/https:\/\/((ghfast\.top\/(https:\/\/)?)?raw\.githubusercontent\.com\/TG-Twilight\/AWAvenue-Ads-Rule\/main\/AWAvenue-Ads-Rule\.txt|cdn\.jsdelivr\.net\/gh\/TG-Twilight\/AWAvenue-Ads-Rule@main\/AWAvenue-Ads-Rule\.txt)/, "https://cdn.jsdelivr.net/gh/TG-Twilight/AWAvenue-Ads-Rule@main/AWAvenue-Ads-Rule.txt", line)
                         } else {
-                            sub(/https:\/\/ghfast\.top\/raw\.githubusercontent\.com\/TG-Twilight\/AWAvenue-Ads-Rule\/main\/AWAvenue-Ads-Rule\.txt/, "https://raw.githubusercontent.com/TG-Twilight/AWAvenue-Ads-Rule/main/AWAvenue-Ads-Rule.txt", line)
+                            sub(/https:\/\/((ghfast\.top\/(https:\/\/)?)?raw\.githubusercontent\.com\/TG-Twilight\/AWAvenue-Ads-Rule\/main\/AWAvenue-Ads-Rule\.txt|cdn\.jsdelivr\.net\/gh\/TG-Twilight\/AWAvenue-Ads-Rule@main\/AWAvenue-Ads-Rule\.txt)/, "https://raw.githubusercontent.com/TG-Twilight/AWAvenue-Ads-Rule/main/AWAvenue-Ads-Rule.txt", line)
                         }
                     } else if (cur_section == "filters" && id_val == "1796697949") {
                         if (target_mode == "cn") {
-                            sub(/https:\/\/(ghfast\.top\/(https:\/\/)?)?raw\.githubusercontent\.com\/(WEIHEWU\/AdGuard-Home-GoGoGo\/rules\/shiyi-gogogo-block\.txt|liuzq2002\/shiyi\/main\/shiyi-block\.txt)/, "https://ghfast.top/raw.githubusercontent.com/WEIHEWU/AdGuard-Home-GoGoGo/rules/shiyi-gogogo-block.txt", line)
+                            sub(/https:\/\/((ghfast\.top\/(https:\/\/)?)?raw\.githubusercontent\.com\/(WEIHEWU\/AdGuard-Home-GoGoGo\/rules\/shiyi-gogogo-block\.txt|liuzq2002\/shiyi\/main\/shiyi-block\.txt)|cdn\.jsdelivr\.net\/gh\/WEIHEWU\/AdGuard-Home-GoGoGo@rules\/shiyi-gogogo-block\.txt)/, "https://cdn.jsdelivr.net/gh/WEIHEWU/AdGuard-Home-GoGoGo@rules/shiyi-gogogo-block.txt", line)
                         } else {
-                            sub(/https:\/\/(ghfast\.top\/(https:\/\/)?)?raw\.githubusercontent\.com\/(WEIHEWU\/AdGuard-Home-GoGoGo\/rules\/shiyi-gogogo-block\.txt|liuzq2002\/shiyi\/main\/shiyi-block\.txt)/, "https://raw.githubusercontent.com/WEIHEWU/AdGuard-Home-GoGoGo/rules/shiyi-gogogo-block.txt", line)
+                            sub(/https:\/\/((ghfast\.top\/(https:\/\/)?)?raw\.githubusercontent\.com\/(WEIHEWU\/AdGuard-Home-GoGoGo\/rules\/shiyi-gogogo-block\.txt|liuzq2002\/shiyi\/main\/shiyi-block\.txt)|cdn\.jsdelivr\.net\/gh\/WEIHEWU\/AdGuard-Home-GoGoGo@rules\/shiyi-gogogo-block\.txt)/, "https://raw.githubusercontent.com/WEIHEWU/AdGuard-Home-GoGoGo/rules/shiyi-gogogo-block.txt", line)
                         }
                     } else if (cur_section == "whitelist_filters" && id_val == "1721861844") {
                         if (target_mode == "cn") {
-                            sub(/https:\/\/raw\.githubusercontent\.com\/8680\/GOODBYEADS\/master\/data\/rules\/allow\.txt/, "https://ghfast.top/raw.githubusercontent.com/8680/GOODBYEADS/master/data/rules/allow.txt", line)
+                            sub(/https:\/\/((ghfast\.top\/(https:\/\/)?)?raw\.githubusercontent\.com\/8680\/GOODBYEADS\/master\/data\/rules\/allow\.txt|cdn\.jsdelivr\.net\/gh\/8680\/GOODBYEADS@master\/data\/rules\/allow\.txt)/, "https://cdn.jsdelivr.net/gh/8680/GOODBYEADS@master/data/rules/allow.txt", line)
                         } else {
-                            sub(/https:\/\/ghfast\.top\/raw\.githubusercontent\.com\/8680\/GOODBYEADS\/master\/data\/rules\/allow\.txt/, "https://raw.githubusercontent.com/8680/GOODBYEADS/master/data/rules/allow.txt", line)
+                            sub(/https:\/\/((ghfast\.top\/(https:\/\/)?)?raw\.githubusercontent\.com\/8680\/GOODBYEADS\/master\/data\/rules\/allow\.txt|cdn\.jsdelivr\.net\/gh\/8680\/GOODBYEADS@master\/data\/rules\/allow\.txt)/, "https://raw.githubusercontent.com/8680/GOODBYEADS/master/data/rules/allow.txt", line)
                         }
                     } else if (cur_section == "whitelist_filters" && id_val == "1796697950") {
                         if (target_mode == "cn") {
-                            sub(/https:\/\/(ghfast\.top\/(https:\/\/)?)?raw\.githubusercontent\.com\/(WEIHEWU\/AdGuard-Home-GoGoGo\/rules\/shiyi-gogogo-allow\.txt|liuzq2002\/shiyi\/main\/shiyi-allow\.txt)/, "https://ghfast.top/raw.githubusercontent.com/WEIHEWU/AdGuard-Home-GoGoGo/rules/shiyi-gogogo-allow.txt", line)
+                            sub(/https:\/\/((ghfast\.top\/(https:\/\/)?)?raw\.githubusercontent\.com\/(WEIHEWU\/AdGuard-Home-GoGoGo\/rules\/shiyi-gogogo-allow\.txt|liuzq2002\/shiyi\/main\/shiyi-allow\.txt)|cdn\.jsdelivr\.net\/gh\/WEIHEWU\/AdGuard-Home-GoGoGo@rules\/shiyi-gogogo-allow\.txt)/, "https://cdn.jsdelivr.net/gh/WEIHEWU/AdGuard-Home-GoGoGo@rules/shiyi-gogogo-allow.txt", line)
                         } else {
-                            sub(/https:\/\/(ghfast\.top\/(https:\/\/)?)?raw\.githubusercontent\.com\/(WEIHEWU\/AdGuard-Home-GoGoGo\/rules\/shiyi-gogogo-allow\.txt|liuzq2002\/shiyi\/main\/shiyi-allow\.txt)/, "https://raw.githubusercontent.com/WEIHEWU/AdGuard-Home-GoGoGo/rules/shiyi-gogogo-allow.txt", line)
+                            sub(/https:\/\/((ghfast\.top\/(https:\/\/)?)?raw\.githubusercontent\.com\/(WEIHEWU\/AdGuard-Home-GoGoGo\/rules\/shiyi-gogogo-allow\.txt|liuzq2002\/shiyi\/main\/shiyi-allow\.txt)|cdn\.jsdelivr\.net\/gh\/WEIHEWU\/AdGuard-Home-GoGoGo@rules\/shiyi-gogogo-allow\.txt)/, "https://raw.githubusercontent.com/WEIHEWU/AdGuard-Home-GoGoGo/rules/shiyi-gogogo-allow.txt", line)
                         }
                     }
                 }

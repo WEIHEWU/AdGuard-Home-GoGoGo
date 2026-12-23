@@ -121,11 +121,11 @@ statistics:
   ignored_enabled: false
 filters:
   - enabled: true
-    url: https://ghfast.top/raw.githubusercontent.com/8680/GOODBYEADS/master/data/rules/dns.txt
+    url: https://cdn.jsdelivr.net/gh/8680/GOODBYEADS@master/data/rules/dns.txt
     name: GOODBYEADS
     id: 1721861846
   - enabled: true
-    url: https://ghfast.top/raw.githubusercontent.com/TG-Twilight/AWAvenue-Ads-Rule/main/AWAvenue-Ads-Rule.txt
+    url: https://cdn.jsdelivr.net/gh/TG-Twilight/AWAvenue-Ads-Rule@main/AWAvenue-Ads-Rule.txt
     name: AWAvenue-Ads-Rule (秋风广告规则)
     id: 1740000001
   - enabled: true
@@ -137,16 +137,16 @@ filters:
     name: Malicious URL Blocklist (URLHaus)
     id: 1735560833
   - enabled: true
-    url: https://ghfast.top/raw.githubusercontent.com/WEIHEWU/AdGuard-Home-GoGoGo/rules/shiyi-gogogo-block.txt
+    url: https://cdn.jsdelivr.net/gh/WEIHEWU/AdGuard-Home-GoGoGo@rules/shiyi-gogogo-block.txt
     name: 拾遗 (双模净化版)
     id: 1796697949
 whitelist_filters:
   - enabled: true
-    url: https://ghfast.top/raw.githubusercontent.com/8680/GOODBYEADS/master/data/rules/allow.txt
+    url: https://cdn.jsdelivr.net/gh/8680/GOODBYEADS@master/data/rules/allow.txt
     name: GOODBYEADS
     id: 1721861844
   - enabled: true
-    url: https://ghfast.top/raw.githubusercontent.com/WEIHEWU/AdGuard-Home-GoGoGo/rules/shiyi-gogogo-allow.txt
+    url: https://cdn.jsdelivr.net/gh/WEIHEWU/AdGuard-Home-GoGoGo@rules/shiyi-gogogo-allow.txt
     name: 拾遗 (双模放行)
     id: 1796697950
 user_rules: []

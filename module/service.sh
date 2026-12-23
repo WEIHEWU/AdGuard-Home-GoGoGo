@@ -1525,6 +1525,7 @@ ensure_agh_started() {
         [ -n "$AGH_TZ" ] && export TZ="$AGH_TZ"
         export SSL_CERT_DIR="/system/etc/security/cacerts/"
         [ -s "$CA_BUNDLE" ] && export SSL_CERT_FILE="$CA_BUNDLE"
+        export AGH_APP_ALLOW_UIDS_FILE="$AGH_DIR/app-allow-uids.txt"
 
         SPAWN_PID=""
         spawn_agh_in_root_ns "$BIN_DIR/AdGuardHome" \

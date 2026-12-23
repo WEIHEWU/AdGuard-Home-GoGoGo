@@ -24,7 +24,7 @@ jobs:
         run: |
           case "${GITHUB_REF_NAME:-}" in
             v*) VERSION_TAG="$GITHUB_REF_NAME" ;;
-            *)  VERSION_TAG="v20261216.1" ;;
+            *)  VERSION_TAG="v20261223.1" ;;
           esac
           VERSION_DATE="${VERSION_TAG#v}"
           case "$VERSION_TAG" in
@@ -58,14 +58,13 @@ jobs:
 
             适用于 Magisk / KernelSU / APatch 的 AdGuard Home 本地 DNS 去广告与防劫持模块。
 
-            - **Core (`v2026-12-09`)**: `12,386,428 B` · SHA-256 `240a14c0bf28c7f2184ca398f7cbe20531ddfba55445d939609222b65a285cbf`
-            - **Manager (`v2.24.32+202`)**: `8,883,038 B` · SHA-256 `220779eb1c663d63d7650a4870392c641ce3ab8de130954d5a49c2429aa80875`
+            - **Core (`v2026-12-23`)**: `12,386,428 B` · SHA-256 `4855b7f5e5bc14fd9167a0f0e66a78f772263d85bf0f8eb37238adf61403ea1f`
+            - **Manager (`v2.24.33+203`)**: `8,884,478 B` · SHA-256 `20cd566a61fc33ccc4b05b18594b337d22aacbd2cc99d1f060a8bf3ef14d24a9`
 
             #### 本次更新
-            - **国内模式上游 DNS 省电防 `429` 重构（海外模式零改动）**：针对移动 5G 共享 NAT 限流与跨网超时痛点，国内主上游升级为 3 条全国三网 BGP Anycast 异构集群（`https://223.5.5.5/dns-query` + `tls://223.6.6.6` + `https://1.12.12.12/dns-query`）并切换 `load_balance`（单次查询发包量较 `parallel` 减半，且 DoT 无后台 30s HTTP/2 ping 唤醒）；`fallback_dns` 与 `bootstrap_dns` 清理墙内死链并纳入阿里/腾讯备链与 360 电信/联通/移动三网冷备兜底；`switch_mode.sh` 联动切换双模 `upstream_mode`（保留用户手设 `fastest_addr`），`customize.sh` 为老用户未修改的旧默认国内上游自动平滑升级；
-            - **拾遗双模规则库 `$denyallow` 提质与 7 份离线快照全量刷新**：对 `xhscdn.com`、`xiaohongshu.com`、`alipay.com` 启用 `$important,denyallow=...` 精准父域挖洞，在保护海外小红书图文接口与支付宝支付零误杀的同时恢复拦截小红书开屏/视频广告与支付宝营销埋点；补齐 Google Play 下载节点兜底与上游语法清洗，并刷新全部 7 份模块内置离线订阅；
-            - **低频防火墙自有链防篡改/防清空校验（0 高频额外耗电）**：在保持 60 秒高频纯 Shell 巡检零改动的前提下，为 10 分钟低频巡检补齐 `ADGUARD_DOT` / `AGH_INPUT` / `ADGUARD6` 非空核验与自有小链精确快照比对；
-            - **应用放行名单增强（多用户双开 + 系统应用 + 共享 UID）**：`iptables.sh` 自动展开 `/data/user/<userId>` 多用户 UID（同步覆盖应用双开 `999` 与工作资料 `10`）；内置 Manager `v2.24.32+202` 新增默认关闭零开销的「系统应用」筛选开关及「共享 UID 应用关联放行」提示。
+            - **彻底替换已失效 `ghfast.top` 镜像并自动修复老配置（海外模式零改动）**：针对 `ghfast.top` 域名全局失效（`NXDOMAIN`）导致国内模式规则订阅更新失败的问题，全面切换为企业级 `https://cdn.jsdelivr.net/gh/...` CDN 源；`switch_mode.sh` 双向切换同步兼容自愈旧版 `ghfast.top` 地址，`customize.sh` 升级安装时自动无损替换 5 条内置规则的死链（用户自定义订阅 100% 保留），并刷新全部 7 份离线订阅快照；
+            - **Core `v2026-12-23` 零后台按需修复 Android `netd` 分应用白名单盲区**：针对 Android 系统 `netd`（`DNSResolver`）代发 DNS 导致 `iptables -m owner --uid-owner` 无法放行系统解析查询的底层痛点，`iptables.sh` 将展开后的多用户/双开白名单 UID 原子同步至 `/data/adb/agh/app-allow-uids.txt`（空白名单时自动删除，零额外开销）；Core 仅在白名单非空且域名命中拦截规则时按需查询 `/proc/net/{udp,udp6,tcp,tcp6}` 套接字 `sk_uid`，跳过过滤与 ECH 剥离并双向置 `TTL=0` 阻断 `netd` 跨应用缓存串扰（不新增任何后台守护进程，二进制体积零膨胀）；
+            - **Manager `v2.24.33+203` 查询日志新增「SNI 拦截」服务端精确筛选标签**：查询日志页顶部新增「SNI 拦截」筛选标签，直连 Core `/control/querylog?reason=FilteredSNI` 接口，一键精准定位 NFQUEUE 首包阻断事件。
           files: |
             releases/AdGuard_Home_gogogo_${{ env.VERSION_DATE }}.zip
             releases/AdGuardHomeManager.apk

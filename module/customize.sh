@@ -490,8 +490,8 @@ if [ "$IS_UPGRADE" -eq 1 ]; then
     _mode="$3"
     _out_yaml="$4"
     if [ "$_mode" = "cn" ]; then
-      _blk_url="https://ghfast.top/raw.githubusercontent.com/WEIHEWU/AdGuard-Home-GoGoGo/rules/shiyi-gogogo-block.txt"
-      _alw_url="https://ghfast.top/raw.githubusercontent.com/WEIHEWU/AdGuard-Home-GoGoGo/rules/shiyi-gogogo-allow.txt"
+      _blk_url="https://cdn.jsdelivr.net/gh/WEIHEWU/AdGuard-Home-GoGoGo@rules/shiyi-gogogo-block.txt"
+      _alw_url="https://cdn.jsdelivr.net/gh/WEIHEWU/AdGuard-Home-GoGoGo@rules/shiyi-gogogo-allow.txt"
     else
       _blk_url="https://raw.githubusercontent.com/WEIHEWU/AdGuard-Home-GoGoGo/rules/shiyi-gogogo-block.txt"
       _alw_url="https://raw.githubusercontent.com/WEIHEWU/AdGuard-Home-GoGoGo/rules/shiyi-gogogo-allow.txt"
@@ -799,6 +799,84 @@ if [ "$IS_UPGRADE" -eq 1 ]; then
       fi
     fi
     rm -f "$MIG_DNS_YAML" 2>/dev/null || true
+  fi
+
+  # 自动修复已失效的 ghfast.top 镜像订阅地址（仅针对 5 条内置规则 ID，用户自定义订阅不受影响）
+  migrate_dead_ghfast_urls() {
+    _src_yaml="$1"
+    _mode="$2"
+    _out_yaml="$3"
+    awk -v mode="$_mode" '
+      function flush_item(    i, line, id_val) {
+        if (f_buf_n == 0) return
+        id_val = ""
+        for (i = 1; i <= f_buf_n; i++) {
+          line = f_buf[i]
+          if (line ~ /^[[:space:]]*id:[[:space:]]*[0-9]+([[:space:]]*(#.*)?)?$/) {
+            sub(/^[[:space:]]*id:[[:space:]]*/, "", line)
+            sub(/[[:space:]]*(#.*)?$/, "", line)
+            id_val = line
+            break
+          }
+        }
+        for (i = 1; i <= f_buf_n; i++) {
+          line = f_buf[i]
+          if (line ~ /^[[:space:]]*url:[[:space:]]*.*ghfast\.top/) {
+            if (cur_sec == "filters" && id_val == "1721861846") {
+              sub(/https:\/\/ghfast\.top\/(https:\/\/)?raw\.githubusercontent\.com\/8680\/GOODBYEADS\/master\/data\/rules\/dns\.txt/, (mode == "cn" ? "https://cdn.jsdelivr.net/gh/8680/GOODBYEADS@master/data/rules/dns.txt" : "https://raw.githubusercontent.com/8680/GOODBYEADS/master/data/rules/dns.txt"), line)
+            } else if (cur_sec == "filters" && id_val == "1740000001") {
+              sub(/https:\/\/ghfast\.top\/(https:\/\/)?raw\.githubusercontent\.com\/TG-Twilight\/AWAvenue-Ads-Rule\/main\/AWAvenue-Ads-Rule\.txt/, (mode == "cn" ? "https://cdn.jsdelivr.net/gh/TG-Twilight/AWAvenue-Ads-Rule@main/AWAvenue-Ads-Rule.txt" : "https://raw.githubusercontent.com/TG-Twilight/AWAvenue-Ads-Rule/main/AWAvenue-Ads-Rule.txt"), line)
+            } else if (cur_sec == "filters" && id_val == "1796697949") {
+              sub(/https:\/\/ghfast\.top\/(https:\/\/)?raw\.githubusercontent\.com\/(WEIHEWU\/AdGuard-Home-GoGoGo\/rules\/shiyi-gogogo-block\.txt|liuzq2002\/shiyi\/main\/shiyi-block\.txt)/, (mode == "cn" ? "https://cdn.jsdelivr.net/gh/WEIHEWU/AdGuard-Home-GoGoGo@rules/shiyi-gogogo-block.txt" : "https://raw.githubusercontent.com/WEIHEWU/AdGuard-Home-GoGoGo/rules/shiyi-gogogo-block.txt"), line)
+            } else if (cur_sec == "whitelist_filters" && id_val == "1721861844") {
+              sub(/https:\/\/ghfast\.top\/(https:\/\/)?raw\.githubusercontent\.com\/8680\/GOODBYEADS\/master\/data\/rules\/allow\.txt/, (mode == "cn" ? "https://cdn.jsdelivr.net/gh/8680/GOODBYEADS@master/data/rules/allow.txt" : "https://raw.githubusercontent.com/8680/GOODBYEADS/master/data/rules/allow.txt"), line)
+            } else if (cur_sec == "whitelist_filters" && id_val == "1796697950") {
+              sub(/https:\/\/ghfast\.top\/(https:\/\/)?raw\.githubusercontent\.com\/(WEIHEWU\/AdGuard-Home-GoGoGo\/rules\/shiyi-gogogo-allow\.txt|liuzq2002\/shiyi\/main\/shiyi-allow\.txt)/, (mode == "cn" ? "https://cdn.jsdelivr.net/gh/WEIHEWU/AdGuard-Home-GoGoGo@rules/shiyi-gogogo-allow.txt" : "https://raw.githubusercontent.com/WEIHEWU/AdGuard-Home-GoGoGo/rules/shiyi-gogogo-allow.txt"), line)
+            }
+          }
+          print line
+        }
+        f_buf_n = 0
+      }
+      {
+        if ($0 ~ /^[^[:space:]#]/) {
+          flush_item()
+          if ($0 ~ /^filters:[[:space:]]*(#.*)?$/) cur_sec = "filters"
+          else if ($0 ~ /^whitelist_filters:[[:space:]]*(#.*)?$/) cur_sec = "whitelist_filters"
+          else cur_sec = ""
+          print $0
+          next
+        }
+        if (cur_sec == "filters" || cur_sec == "whitelist_filters") {
+          if ($0 ~ /^[[:space:]]*-[[:space:]]+/) {
+            flush_item()
+            f_buf[++f_buf_n] = $0
+          } else if (f_buf_n > 0) {
+            f_buf[++f_buf_n] = $0
+          } else {
+            print $0
+          }
+          next
+        }
+        print $0
+      }
+      END {
+        flush_item()
+      }
+    ' "$_src_yaml" > "$_out_yaml"
+  }
+
+  if grep -q 'ghfast\.top' "$BIN_DIR/AdGuardHome.yaml" 2>/dev/null; then
+    MIG_MIRROR_YAML="$STAGE_DIR/AdGuardHome.yaml.mirror"
+    if migrate_dead_ghfast_urls "$BIN_DIR/AdGuardHome.yaml" "$MIG_RUN_MODE" "$MIG_MIRROR_YAML" && \
+       validate_yaml_with_bin "$MIG_MIRROR_YAML" "$BIN_DIR/AdGuardHome"; then
+      if ! cmp -s "$BIN_DIR/AdGuardHome.yaml" "$MIG_MIRROR_YAML"; then
+        if move_or_copy_file "$MIG_MIRROR_YAML" "$BIN_DIR/AdGuardHome.yaml"; then
+          i18n_print "- Replaced dead ghfast.top mirror URLs with jsDelivr/raw GitHub CDN" "- 已将失效的 ghfast.top 订阅镜像自动切换至 jsDelivr / 官方直连源"
+        fi
+      fi
+    fi
+    rm -f "$MIG_MIRROR_YAML" 2>/dev/null || true
   fi
 
   if ! copy_and_verify_file "$BIN_DIR/AdGuardHome.yaml" "$BIN_DIR/AdGuardHome.yaml.bak"; then

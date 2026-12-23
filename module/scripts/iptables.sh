@@ -93,6 +93,7 @@ SNI_FW_MODE_FILE="$(resolve_abs_path "$RUN_DIR/agh_sni_fw_mode")"
 SNI_QUEUE_NUM_FILE="$(resolve_abs_path "$RUN_DIR/agh_sni_queue_num")"
 SNI_PORTS_FILE="$(resolve_abs_path "$RUN_DIR/agh_sni_ports")"
 OWN_CHAINS_SNAPSHOT_FILE="$(resolve_abs_path "$RUN_DIR/agh_own_chains.snap")"
+APP_ALLOW_UIDS_FILE="$AGH_DIR/app-allow-uids.txt"
 
 if [ -f "$SCRIPT_DIR/diag_log.sh" ]; then
     . "$SCRIPT_DIR/diag_log.sh"
@@ -1349,10 +1350,27 @@ should_takeover_vpn_dns() {
     return 1
 }
 
+# 将展开后的应用放行 UID 列表原子同步给 Core（仅非空时存在，零后台常驻，供 Android netd 系统解析器按需放行）
+sync_app_allow_uids_file() {
+    _uids="$1"
+    if [ -z "$_uids" ]; then
+        rm -f "$APP_ALLOW_UIDS_FILE" "$APP_ALLOW_UIDS_FILE.tmp."* 2>/dev/null || true
+        return 0
+    fi
+    _tmp="$APP_ALLOW_UIDS_FILE.tmp.$$"
+    if printf '%s\n' $_uids > "$_tmp" 2>/dev/null; then
+        chmod 600 "$_tmp" 2>/dev/null || true
+        mv -f "$_tmp" "$APP_ALLOW_UIDS_FILE" 2>/dev/null || rm -f "$_tmp" 2>/dev/null
+    else
+        rm -f "$_tmp" 2>/dev/null || true
+    fi
+}
+
 # 应用高效 DNS 重定向规则（任何必需 IPv4 规则失败立即返回非 0）
 apply_rules() {
     load_runtime_config
     allow_uids=$(get_allowlist_uids)
+    sync_app_allow_uids_file "$allow_uids"
     should_takeover_vpn_dns
     takeover_vpn=$?
 
@@ -1631,7 +1649,7 @@ clean_all_rules() {
     ip6tables -w 2 -t filter -X ADGUARD_DOT 2>/dev/null
     clean_sni_rules
     clean_hotspot_rules
-    rm -f "$AGH_DIR/app_pause_active" "$AGH_DIR/vpn_mode_status" "$IPV6_DNS_MODE_FILE" "$SNI_FW_MODE_FILE" "$SNI_QUEUE_NUM_FILE" "$SNI_PORTS_FILE" "$OWN_CHAINS_SNAPSHOT_FILE" 2>/dev/null
+    rm -f "$AGH_DIR/app_pause_active" "$AGH_DIR/vpn_mode_status" "$IPV6_DNS_MODE_FILE" "$SNI_FW_MODE_FILE" "$SNI_QUEUE_NUM_FILE" "$SNI_PORTS_FILE" "$OWN_CHAINS_SNAPSHOT_FILE" "$APP_ALLOW_UIDS_FILE" 2>/dev/null
 
     cleanup_err=0
     iptables -w 2 -t nat -C OUTPUT -j ADGUARD >/dev/null 2>&1 && cleanup_err=1
